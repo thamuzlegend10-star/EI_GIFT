@@ -1,0 +1,175 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-hand: "Caveat", cursive;
+  --color-alabaster: #120D0A;
+  --color-ivory: #1C1511;
+  --color-stone: #261D17;
+  --color-ink: #F7EDE2;
+  --color-taupe: #C4B3A3;
+  --color-hairline: #3A2C23;
+  --color-champagne: #E3A857;
+  --color-champagne-soft: #2B2017;
+  --color-rose: #D97F70;
+  --color-sage: #9DB08C;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: var(--color-alabaster);
+    color: var(--color-ink);
+    -webkit-tap-highlight-color: transparent;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar {
+    display: none;
+  }
+
+  body {
+    overscroll-behavior-y: none;
+  }
+}
+
+/* Subtle cotton-paper grain so surfaces feel tactile, not flat */
+.paper-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.035'/%3E%3C/svg%3E");
+}
+
+/* GPU-composited high-FPS magic circle rotations */
+@keyframes spin-cw {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(0, 0, 0) rotate(360deg);
+  }
+}
+
+@keyframes spin-ccw {
+  from {
+    transform: translate3d(0, 0, 0) rotate(360deg);
+  }
+  to {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+}
+
+@keyframes pulse-aura {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.98);
+    opacity: 0.6;
+  }
+  50% {
+    transform: translate3d(0, 0, 0) scale(1.04);
+    opacity: 0.9;
+  }
+}
+
+.gpu-layer {
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  contain: layout style paint;
+}
+
+/* Subtle goosebump / anticipation shiver during seal break */
+@keyframes seal-tremor {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-1.5px, 1px, 0); }
+  40% { transform: translate3d(1.5px, -1px, 0); }
+  60% { transform: translate3d(-1px, -1.5px, 0); }
+  80% { transform: translate3d(1px, 1.5px, 0); }
+}
+
+.animate-seal-tremor {
+  animation: seal-tremor 0.22s linear infinite;
+  will-change: transform;
+}
+
+@keyframes orbit-tilt-cw {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotate(360deg);
+  }
+}
+
+@keyframes twinkle-star {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.65);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translate3d(0, 0, 0) scale(1.15);
+    opacity: 1;
+  }
+}
+
+@keyframes breathe-ring {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.985) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, 0, 0) scale(1.02) rotate(180deg);
+  }
+}
+
+.animate-orbit-tilt {
+  animation: orbit-tilt-cw 52s linear infinite;
+  will-change: transform;
+}
+
+.animate-twinkle-a {
+  animation: twinkle-star 3.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-twinkle-b {
+  animation: twinkle-star 4.8s ease-in-out 1.4s infinite;
+  will-change: transform, opacity;
+}
+
+.animate-breathe-ring {
+  animation: breathe-ring 38s linear infinite;
+  will-change: transform;
+}
+
+.animate-spin-cw-ultra-slow {
+  animation: spin-cw 130s linear infinite;
+  will-change: transform;
+}
+
+.animate-spin-ccw-ultra-slow {
+  animation: spin-ccw 95s linear infinite;
+  will-change: transform;
+}
+
+.animate-spin-cw-slow {
+  animation: spin-cw 64s linear infinite;
+  will-change: transform;
+}
+
+.animate-spin-ccw-med {
+  animation: spin-ccw 44s linear infinite;
+  will-change: transform;
+}
+
+.animate-spin-cw-fast {
+  animation: spin-cw 28s linear infinite;
+  will-change: transform;
+}
+
+.animate-pulse-aura {
+  animation: pulse-aura 4.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
