@@ -91,14 +91,8 @@ export function createInitialWorld(): WorldState {
       }
 
       // Cozy koi pond on right-center
-      const pondDist = Math.hypot((x - 18.2) / 1.25, (y - 14.5) / 1.0);
+      const pondDist = Math.hypot((x - 18.0) / 1.28, (y - 14.5) / 1.02);
       if (pondDist < 2.2) {
-        ground = 'water';
-        elev = 0;
-      }
-
-      // Small stream feeding pond
-      if (x >= 14 && x <= 16 && y >= 11 && y <= 13 && x - y === 3) {
         ground = 'water';
         elev = 0;
       }
@@ -112,11 +106,43 @@ export function createInitialWorld(): WorldState {
     }
   }
 
-  // Winding stone shrine path & sandy approach
+  // Smooth orthogonal winding stream connecting terrace spring -> koi pond
+  const streamCoords: Array<[number, number]> = [
+    [13, 11], [14, 11], [14, 12], [15, 12], [15, 13], [16, 13], [16, 14],
+  ];
+  for (const [x, y] of streamCoords) {
+    const t = tiles[tileIndex(size, x, y)];
+    if (t) {
+      t.ground = 'water';
+      t.elev = 0;
+      t.path = 'none';
+    }
+  }
+
+  // Remove isolated single-tile water specks inside land (keeps coastline designed)
+  const snapshot = tiles.map((t) => t.ground);
+  for (let y = 1; y < size - 1; y++) {
+    for (let x = 1; x < size - 1; x++) {
+      const i = tileIndex(size, x, y);
+      if (snapshot[i] === 'water') {
+        const waterN =
+          (snapshot[tileIndex(size, x - 1, y)] === 'water' ? 1 : 0) +
+          (snapshot[tileIndex(size, x + 1, y)] === 'water' ? 1 : 0) +
+          (snapshot[tileIndex(size, x, y - 1)] === 'water' ? 1 : 0) +
+          (snapshot[tileIndex(size, x, y + 1)] === 'water' ? 1 : 0);
+        if (waterN === 0) {
+          tiles[i].ground = 'grass';
+          tiles[i].elev = 1;
+        }
+      }
+    }
+  }
+
+  // Winding stone shrine path & sandy approach (kept dry except under bridge)
   const stoneCoords: Array<[number, number]> = [
     [9, 10], [9, 11], [10, 11], [10, 12], [11, 12], [11, 13], [12, 13],
     [12, 14], [12, 15], [13, 15], [14, 15], [14, 16], [14, 17], [14, 18],
-    [14, 19], [14, 20], [15, 16], [16, 16],
+    [14, 19], [14, 20], [15, 15], [15, 16], [16, 16],
   ];
   for (const [x, y] of stoneCoords) {
     const t = tiles[tileIndex(size, x, y)];
@@ -135,22 +161,22 @@ export function createInitialWorld(): WorldState {
   }
 
   // Dirt garden path around tea house
-  for (const [x, y] of [[15, 10], [16, 10], [17, 10], [15, 11], [15, 12]] as const) {
+  for (const [x, y] of [[15, 10], [16, 10], [17, 10], [16, 11]] as const) {
     const t = tiles[tileIndex(size, x, y)];
     if (t && t.ground === 'grass') t.path = 'dirt';
   }
 
   const objects: PlacedObject[] = [
-    // Landmark buildings
+    // Landmark buildings (every building rests cleanly on solid land)
     { uid: nextUid(), id: 'shrine', tx: 8, ty: 7, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'torii', tx: 10, ty: 12, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'house', tx: 15, ty: 8, variant: 0, facing: 0 },
+    { uid: nextUid(), id: 'house', tx: 16, ty: 8, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'kura', tx: 11, ty: 16, variant: 0, facing: 1 },
-    { uid: nextUid(), id: 'watermill', tx: 16, ty: 12, variant: 0, facing: 0 },
+    { uid: nextUid(), id: 'watermill', tx: 13, ty: 13, variant: 0, facing: 0 },
     // Sakura grove
     { uid: nextUid(), id: 'sakura', tx: 6, ty: 7, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'sakura', tx: 12, ty: 7, variant: 1, facing: 0 },
-    { uid: nextUid(), id: 'sakura', tx: 13, ty: 11, variant: 2, facing: 0 },
+    { uid: nextUid(), id: 'sakura', tx: 12, ty: 10, variant: 2, facing: 0 },
     { uid: nextUid(), id: 'sakura', tx: 18, ty: 10, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'sakura', tx: 10, ty: 14, variant: 1, facing: 0 },
     { uid: nextUid(), id: 'sakura', tx: 19, ty: 18, variant: 2, facing: 0 },
@@ -162,7 +188,7 @@ export function createInitialWorld(): WorldState {
     { uid: nextUid(), id: 'pine', tx: 6, ty: 15, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'bamboo', tx: 7, ty: 18, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'bamboo', tx: 7, ty: 19, variant: 1, facing: 0 },
-    // Details & lights
+    // Details & lights (bridge sits squarely across the stream at 15,13)
     { uid: nextUid(), id: 'stone_lantern', tx: 11, ty: 11, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'stone_lantern', tx: 13, ty: 14, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'paper_lantern', tx: 15, ty: 14, variant: 0, facing: 0 },
@@ -171,11 +197,11 @@ export function createInitialWorld(): WorldState {
     { uid: nextUid(), id: 'banner', tx: 12, ty: 12, variant: 1, facing: 0 },
     { uid: nextUid(), id: 'well', tx: 17, ty: 11, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'bench', tx: 16, ty: 17, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'bridge', tx: 16, ty: 15, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'rock', tx: 17, ty: 15, variant: 0, facing: 0 },
+    { uid: nextUid(), id: 'bridge', tx: 15, ty: 13, variant: 0, facing: 0 },
+    { uid: nextUid(), id: 'rock', tx: 17, ty: 12, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'rock', tx: 20, ty: 15, variant: 2, facing: 0 },
     { uid: nextUid(), id: 'bush', tx: 9, ty: 15, variant: 1, facing: 0 },
-    { uid: nextUid(), id: 'bush', tx: 18, ty: 12, variant: 0, facing: 0 },
+    { uid: nextUid(), id: 'bush', tx: 19, ty: 12, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'flowers', tx: 13, ty: 16, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'flowers', tx: 15, ty: 18, variant: 1, facing: 0 },
   ];

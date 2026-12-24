@@ -26,6 +26,8 @@ export interface ItemDef {
   frames: number;
   emitsLight?: boolean;
   lightRadius?: number;
+  lightOffsetX?: number;
+  lightOffsetY?: number;
 }
 
 export const ITEM_DEFS: ItemDef[] = [
@@ -39,21 +41,21 @@ export const ITEM_DEFS: ItemDef[] = [
   { id: 'rock', name: 'Rock', category: 'nature', kind: 'prop', footprint: [1, 1], variants: 3, hasFacings: false, frames: 1 },
   { id: 'paddy', name: 'Rice Paddy', category: 'nature', kind: 'path', footprint: [1, 1], variants: 1, hasFacings: false, frames: 1 },
   // Buildings
-  { id: 'shrine', name: 'Shrine', category: 'buildings', kind: 'prop', footprint: [2, 2], variants: 1, hasFacings: true, frames: 1, emitsLight: true, lightRadius: 26 },
+  { id: 'shrine', name: 'Shrine', category: 'buildings', kind: 'prop', footprint: [2, 2], variants: 1, hasFacings: true, frames: 1, emitsLight: true, lightRadius: 20, lightOffsetX: -9, lightOffsetY: 1 },
   { id: 'torii', name: 'Torii', category: 'buildings', kind: 'prop', footprint: [2, 1], variants: 1, hasFacings: true, frames: 1 },
-  { id: 'house', name: 'Tea House', category: 'buildings', kind: 'prop', footprint: [2, 2], variants: 2, hasFacings: true, frames: 1, emitsLight: true, lightRadius: 24 },
-  { id: 'kura', name: 'Kura', category: 'buildings', kind: 'prop', footprint: [2, 2], variants: 1, hasFacings: true, frames: 1, emitsLight: true, lightRadius: 18 },
-  { id: 'watermill', name: 'Watermill', category: 'buildings', kind: 'prop', footprint: [2, 2], variants: 1, hasFacings: true, frames: 8, emitsLight: true, lightRadius: 22 },
+  { id: 'house', name: 'Tea House', category: 'buildings', kind: 'prop', footprint: [2, 2], variants: 2, hasFacings: true, frames: 1, emitsLight: true, lightRadius: 20, lightOffsetX: -9, lightOffsetY: 1 },
+  { id: 'kura', name: 'Kura', category: 'buildings', kind: 'prop', footprint: [2, 2], variants: 1, hasFacings: true, frames: 1, emitsLight: true, lightRadius: 16, lightOffsetX: -9, lightOffsetY: -1 },
+  { id: 'watermill', name: 'Watermill', category: 'buildings', kind: 'prop', footprint: [2, 2], variants: 1, hasFacings: true, frames: 8, emitsLight: true, lightRadius: 16, lightOffsetX: -9, lightOffsetY: 1 },
   // Decor
-  { id: 'stone_lantern', name: 'Lantern', category: 'decor', kind: 'prop', footprint: [1, 1], variants: 1, hasFacings: false, frames: 1, emitsLight: true, lightRadius: 18 },
+  { id: 'stone_lantern', name: 'Lantern', category: 'decor', kind: 'prop', footprint: [1, 1], variants: 1, hasFacings: false, frames: 1, emitsLight: true, lightRadius: 15, lightOffsetX: 0, lightOffsetY: -6 },
   { id: 'bench', name: 'Bench', category: 'decor', kind: 'prop', footprint: [1, 1], variants: 1, hasFacings: true, frames: 1 },
   { id: 'well', name: 'Well', category: 'decor', kind: 'prop', footprint: [1, 1], variants: 1, hasFacings: false, frames: 1 },
   { id: 'fence', name: 'Fence', category: 'decor', kind: 'prop', footprint: [1, 1], variants: 1, hasFacings: true, frames: 1 },
   { id: 'banner', name: 'Banner', category: 'decor', kind: 'prop', footprint: [1, 1], variants: 2, hasFacings: false, frames: 4 },
   { id: 'bridge', name: 'Bridge', category: 'decor', kind: 'prop', footprint: [1, 1], variants: 1, hasFacings: true, frames: 1 },
   // Lights
-  { id: 'paper_lantern', name: 'Paper Lamp', category: 'lights', kind: 'prop', footprint: [1, 1], variants: 1, hasFacings: false, frames: 1, emitsLight: true, lightRadius: 20 },
-  { id: 'lantern_string', name: 'Festoon', category: 'lights', kind: 'prop', footprint: [1, 1], variants: 1, hasFacings: true, frames: 1, emitsLight: true, lightRadius: 22 },
+  { id: 'paper_lantern', name: 'Paper Lamp', category: 'lights', kind: 'prop', footprint: [1, 1], variants: 1, hasFacings: false, frames: 1, emitsLight: true, lightRadius: 16, lightOffsetX: 5, lightOffsetY: -5 },
+  { id: 'lantern_string', name: 'Festoon', category: 'lights', kind: 'prop', footprint: [1, 1], variants: 1, hasFacings: true, frames: 1, emitsLight: true, lightRadius: 22, lightOffsetX: 0, lightOffsetY: -6 },
   // Paths
   { id: 'path_stone', name: 'Stone Path', category: 'paths', kind: 'path', footprint: [1, 1], variants: 1, hasFacings: false, frames: 1 },
   { id: 'path_dirt', name: 'Dirt Path', category: 'paths', kind: 'path', footprint: [1, 1], variants: 1, hasFacings: false, frames: 1 },
@@ -490,80 +492,111 @@ function drawBuilding(
   const wallH = kind === 'kura' ? 20 : 16;
   drawIsoBox(b, cx, baseY - 4, 20, 10, wallH, wallTop, wallL, wallR);
 
-  // Timber frame beams
+  // Timber frame beams aligned cleanly to the isometric wall corners & midpoints
   b.color(kind === 'shrine' ? RAMPS.lacquer[0] : RAMPS.wood[1]);
-  for (const bx of [-20, -10, 0, 10, 20]) {
-    const yOff = bx <= 0 ? ((bx + 20) * 10) / 20 : 10 - (bx * 10) / 20;
-    b.rect(cx + bx, baseY - 4 - wallH + Math.floor(yOff) - 10, 2, wallH + 1);
+  for (const bx of [-20, -10, 0, 10, 19]) {
+    const yBot = bx <= 0
+      ? baseY - 4 + Math.floor(((bx + 20) * 10) / 20)
+      : baseY - 4 + 10 - Math.floor((bx * 10) / 20);
+    b.rect(cx + bx, yBot - wallH, 1, wallH + 1);
   }
+  // Horizontal wall plate under eaves
+  b.line(cx - 20, baseY - 4 - wallH, cx, baseY - 4 - wallH + 10);
+  b.line(cx, baseY - 4 - wallH + 10, cx + 20, baseY - 4 - wallH);
 
-  // Door & glowing lattice windows
+  // Door & glowing lattice windows aligned flush to the wall planes
   const winCol = lightsOn ? RAMPS.paper[2] : RAMPS.wood[0];
   const winGlow = lightsOn ? RAMPS.paper[0] : RAMPS.wood[1];
-  // Left face doorway
-  b.color(lightsOn ? winGlow : RAMPS.wood[0]);
-  b.rect(cx - 14, baseY - 14, 7, 9);
-  b.color(winCol);
-  b.rect(cx - 13, baseY - 13, 5, 7);
-  // Right face window
+  // Left face doorway (slanted 2:1)
+  for (let dx = 0; dx < 7; dx++) {
+    const drop = Math.floor(dx / 2);
+    b.color(dx === 0 || dx === 6 ? RAMPS.wood[0] : lightsOn ? winGlow : RAMPS.wood[0]);
+    b.rect(cx - 13 + dx, baseY - 11 + drop, 1, 9);
+    if (dx >= 1 && dx <= 5) {
+      b.color(winCol);
+      b.rect(cx - 13 + dx, baseY - 10 + drop, 1, 7);
+    }
+  }
+  // Right face shoji window (slanted 2:1)
   if (kind !== 'kura' || variant === 0) {
-    b.color(winGlow);
-    b.rect(cx + 6, baseY - 15, 7, 6);
-    b.color(winCol);
-    b.rect(cx + 7, baseY - 14, 5, 4);
-    b.color(RAMPS.wood[1]);
-    b.line(cx + 9, baseY - 14, cx + 9, baseY - 10);
+    for (let dx = 0; dx < 8; dx++) {
+      const rise = Math.floor(dx / 2);
+      b.color(dx === 0 || dx === 7 ? RAMPS.wood[1] : winGlow);
+      b.rect(cx + 6 + dx, baseY - 9 - rise, 1, 6);
+      if (dx >= 1 && dx <= 6) {
+        b.color(dx === 3 || dx === 4 ? RAMPS.wood[1] : winCol);
+        b.rect(cx + 6 + dx, baseY - 8 - rise, 1, 4);
+      }
+    }
   }
 
-  // Curved Japanese tiled roof
+  // Curved Japanese tiled hip-and-gable roof with clean sel-out & eave shadow
   const eaveY = baseY - 4 - wallH;
-  for (let row = 0; row < 15; row++) {
-    const hw = 28 - row * 1.4;
-    const ry = eaveY - 4 - row;
-    for (let x = -Math.ceil(hw); x <= Math.ceil(hw); x++) {
-      const tileEdge = (x + row) % 4 === 0;
+  const roofLayer = new PixelBuf(76, 76);
+  for (let row = 0; row < 16; row++) {
+    const t = row / 15;
+    const hw = Math.round(28 * (1 - t * 0.72));
+    const curveLift = Math.round(Math.pow(1 - t, 2) * 3);
+    const ry = eaveY + 1 - row;
+    for (let x = -hw; x <= hw; x++) {
       const isLeft = x < 0;
+      const absX = Math.abs(x);
+      const flare = absX > hw - 5 ? Math.floor((absX - (hw - 5)) / 2) : 0;
+      const tileEdge = (x + row * 2) % 4 === 0;
       const col =
-        row === 14
+        row === 15
           ? season === 'winter'
             ? RAMPS.snow[2]
             : kind === 'shrine'
-            ? RAMPS.paper[0]
+            ? RAMPS.paper[1]
             : RAMPS.roof[3]
           : tileEdge
           ? isLeft
-            ? roofMain
+            ? roofMid
             : roofDark
           : isLeft
           ? roofMain
           : roofMid;
-      b.color(col);
-      b.px(cx + x, ry + Math.abs(Math.floor(x / 6)));
+      roofLayer.color(col);
+      roofLayer.px(cx + x, ry - flare + curveLift - (row > 11 ? 1 : 0));
     }
   }
-  // Flared roof corners
-  b.color(roof[roof.length - 1]);
-  b.px(cx - 28, eaveY - 1);
-  b.px(cx - 29, eaveY - 2);
-  b.px(cx + 28, eaveY - 1);
-  b.px(cx + 29, eaveY - 2);
+  roofLayer.cleanOrphans();
+  roofLayer.selOut(roofDark, season === 'winter' ? RAMPS.snow[1] : roof[roof.length - 1]);
+
+  // Eave shadow cast onto upper wall
+  b.color('#1A1C2C', 110);
+  for (let x = -20; x <= 20; x++) {
+    const yOff = x <= 0 ? Math.floor(((x + 20) * 10) / 20) : 10 - Math.floor((x * 10) / 20);
+    b.px(cx + x, eaveY + yOff + 1);
+  }
+
+  // Composite roof over walls
+  for (let i = 0; i < b.data.length; i += 4) {
+    if (roofLayer.data[i + 3] > 0) {
+      b.data[i] = roofLayer.data[i];
+      b.data[i + 1] = roofLayer.data[i + 1];
+      b.data[i + 2] = roofLayer.data[i + 2];
+      b.data[i + 3] = roofLayer.data[i + 3];
+    }
+  }
 
   // Shrine gold crest ornament
   if (kind === 'shrine') {
     b.color(RAMPS.paper[1]);
-    b.rect(cx - 2, eaveY - 21, 4, 3);
+    b.rect(cx - 2, eaveY - 19, 4, 3);
     b.color(RAMPS.lacquer[2]);
-    b.line(cx - 6, eaveY - 19, cx + 6, eaveY - 19);
+    b.line(cx - 6, eaveY - 17, cx + 6, eaveY - 17);
   }
 
-  // Turning 8-frame watermill wheel on right side
+  // Turning 8-frame watermill wheel tucked neatly alongside right wall below eave
   if (kind === 'watermill') {
-    const wx = cx + 22;
-    const wy = baseY - 12;
-    const r = 9;
+    const wx = cx + 23;
+    const wy = baseY - 7;
+    const r = 8;
     b.color(RAMPS.wood[0]);
-    for (let a = 0; a < 16; a++) {
-      const ang = (a / 16) * Math.PI * 2;
+    for (let a = 0; a < 20; a++) {
+      const ang = (a / 20) * Math.PI * 2;
       b.px(wx + Math.round(Math.cos(ang) * r), wy + Math.round(Math.sin(ang) * r));
     }
     const rot = (frame / 8) * Math.PI * 2;
@@ -580,12 +613,6 @@ function drawBuilding(
       b.px(wx + Math.round(Math.cos(ang) * (r + 1)), wy + Math.round(Math.sin(ang) * (r + 1)));
       b.color(RAMPS.wood[2]);
     }
-  }
-
-  // Eave shadow
-  b.color('#1A1C2C', 95);
-  for (let x = -20; x <= 20; x++) {
-    b.px(cx + x, eaveY + 1 + Math.abs(Math.floor(x / 6)));
   }
 
   return b.toCanvas(cx, baseY);
@@ -805,17 +832,32 @@ function drawBanner(variant: number, frame: number): SpriteCanvas {
 }
 
 function drawBridge(): SpriteCanvas {
-  const b = new PixelBuf(36, 24);
+  const b = new PixelBuf(36, 26);
   const cx = 18;
-  const baseY = 18;
-  b.color(RAMPS.wood[2]);
+  const baseY = 20;
+  // Arched wooden deck with darker bottom side
   for (let x = -14; x <= 14; x++) {
     const arch = Math.round(Math.cos((x / 14) * (Math.PI / 2)) * 3);
-    b.rect(cx + x, baseY - 4 - arch, 1, 5);
+    b.color(RAMPS.wood[0]);
+    b.rect(cx + x, baseY - 1 - arch, 1, 2);
+    b.color(x % 3 === 0 ? RAMPS.wood[1] : RAMPS.wood[2]);
+    b.rect(cx + x, baseY - 4 - arch, 1, 3);
+  }
+  // Symmetric back & front vermilion railings with end posts
+  for (const px of [-14, 0, 13]) {
+    const arch = Math.round(Math.cos((px / 14) * (Math.PI / 2)) * 3);
+    b.color(RAMPS.lacquer[0]);
+    b.rect(cx + px, baseY - 11 - arch, 2, 7);
+    b.color(RAMPS.lacquer[2]);
+    b.rect(cx + px, baseY - 11 - arch, 1, 7);
+    b.color(RAMPS.paper[0]);
+    b.px(cx + px, baseY - 12 - arch);
   }
   b.color(RAMPS.lacquer[2]);
-  b.line(cx - 14, baseY - 8, cx, baseY - 12);
-  b.line(cx, baseY - 12, cx + 14, baseY - 8);
+  for (let x = -14; x <= 14; x++) {
+    const arch = Math.round(Math.cos((x / 14) * (Math.PI / 2)) * 3);
+    b.px(cx + x, baseY - 9 - arch);
+  }
   return b.toCanvas(cx, baseY);
 }
 

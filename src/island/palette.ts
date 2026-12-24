@@ -73,11 +73,27 @@ export function getPaddyColor(season: Season, step: number): string {
 }
 
 export interface GradeProfile {
-  mul: [number, number, number];
-  add: [number, number, number];
-  ambientDark: number;
   skyTop: string;
+  skyMid: string;
   skyBottom: string;
+  horizonBand: string;
+  oceanDeep: string;
+  horizonMountain: string;
+  sunColor: string;
+  sunHalo: string;
+  sunFracX: number;
+  sunFracY: number;
+  stars: boolean;
+  crescent: boolean;
+  /** Color multiply tint over the world for rich shadows */
+  multiplyColor: string;
+  multiplyAlpha: number;
+  /** Diagonal top-left sunlit gradient wash */
+  sunWash: string;
+  sunWashAlpha: number;
+  /** Diagonal bottom-right shadow gradient wash */
+  shadowWash: string;
+  shadowWashAlpha: number;
   cloudAlpha: number;
   lightsOn: boolean;
 }
@@ -86,42 +102,94 @@ export function getTimeGrade(time: TimeOfDay): GradeProfile {
   switch (time) {
     case 'dawn':
       return {
-        mul: [1.04, 0.9, 0.94],
-        add: [14, 4, 14],
-        ambientDark: 0.14,
-        skyTop: '#2E335A',
-        skyBottom: '#E09B88',
-        cloudAlpha: 0.16,
+        skyTop: '#2E3561',
+        skyMid: '#7B5C85',
+        skyBottom: '#E99B83',
+        horizonBand: '#F7C998',
+        oceanDeep: '#20455D',
+        horizonMountain: '#4B456B',
+        sunColor: '#FFF1CC',
+        sunHalo: '#F5B98A',
+        sunFracX: 0.22,
+        sunFracY: 0.17,
+        stars: true,
+        crescent: false,
+        multiplyColor: '#B896B5',
+        multiplyAlpha: 0.18,
+        sunWash: '#FFB885',
+        sunWashAlpha: 0.16,
+        shadowWash: '#2F2C5C',
+        shadowWashAlpha: 0.14,
+        cloudAlpha: 0.14,
         lightsOn: true,
       };
     case 'noon':
       return {
-        mul: [1, 1, 1],
-        add: [0, 0, 0],
-        ambientDark: 0,
-        skyTop: '#4A89A8',
-        skyBottom: '#A6DCE2',
-        cloudAlpha: 0.2,
+        skyTop: '#3674A3',
+        skyMid: '#5DA6C6',
+        skyBottom: '#9ED7E0',
+        horizonBand: '#CBECEE',
+        oceanDeep: '#164454',
+        horizonMountain: '#477C8E',
+        sunColor: '#FFFBE6',
+        sunHalo: '#CBECEE',
+        sunFracX: 0.2,
+        sunFracY: 0.1,
+        stars: false,
+        crescent: false,
+        multiplyColor: '#FFFFFF',
+        multiplyAlpha: 0,
+        sunWash: '#FFF2C6',
+        sunWashAlpha: 0.08,
+        shadowWash: '#1A4258',
+        shadowWashAlpha: 0.05,
+        cloudAlpha: 0.17,
         lightsOn: false,
       };
     case 'dusk':
       return {
-        mul: [1.08, 0.78, 0.76],
-        add: [18, -6, 12],
-        ambientDark: 0.28,
-        skyTop: '#2B2444',
-        skyBottom: '#D46E5A',
-        cloudAlpha: 0.18,
+        skyTop: '#232046',
+        skyMid: '#6E3E66',
+        skyBottom: '#D96D59',
+        horizonBand: '#F5B06B',
+        oceanDeep: '#19314A',
+        horizonMountain: '#39284C',
+        sunColor: '#FFE8AD',
+        sunHalo: '#EE8C5E',
+        sunFracX: 0.2,
+        sunFracY: 0.19,
+        stars: true,
+        crescent: false,
+        multiplyColor: '#7D4F72',
+        multiplyAlpha: 0.28,
+        sunWash: '#FF985C',
+        sunWashAlpha: 0.2,
+        shadowWash: '#1D183D',
+        shadowWashAlpha: 0.24,
+        cloudAlpha: 0.14,
         lightsOn: true,
       };
     case 'night':
       return {
-        mul: [0.5, 0.56, 0.82],
-        add: [-8, -6, 12],
-        ambientDark: 0.58,
-        skyTop: '#0E1326',
-        skyBottom: '#223254',
-        cloudAlpha: 0.12,
+        skyTop: '#0B1024',
+        skyMid: '#131D3A',
+        skyBottom: '#1C2B50',
+        horizonBand: '#233459',
+        oceanDeep: '#0D2032',
+        horizonMountain: '#14213B',
+        sunColor: '#F3F4FA',
+        sunHalo: '#6C8AB8',
+        sunFracX: 0.78,
+        sunFracY: 0.11,
+        stars: true,
+        crescent: true,
+        multiplyColor: '#2E4170',
+        multiplyAlpha: 0.56,
+        sunWash: '#7B9FD6',
+        sunWashAlpha: 0.05,
+        shadowWash: '#080C1C',
+        shadowWashAlpha: 0.28,
+        cloudAlpha: 0.08,
         lightsOn: true,
       };
   }

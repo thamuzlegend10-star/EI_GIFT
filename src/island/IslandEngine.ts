@@ -66,8 +66,22 @@ export class IslandEngine {
   private displayCtx: CanvasRenderingContext2D;
   private buffer: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
+  private skyCanvas: HTMLCanvasElement;
+  private terrainCanvas: HTMLCanvasElement;
+  private lightCanvas: HTMLCanvasElement;
   private cloudCanvas: HTMLCanvasElement;
   private glowSprite: HTMLCanvasElement;
+  private terrainOriginX = 0;
+  private terrainOriginY = 0;
+  private terrainDirty = true;
+  private skyDirty = true;
+  private objectsDirty = true;
+  private sortedObjects: WorldState['objects'] = [];
+  private popEnds = new Map<string, number>();
+  private stars: Array<[number, number, number]> = [];
+  private shimmerTiles: Array<[number, number, number, number, boolean]> = [];
+  private animTiles: Array<[number, number, number, number, 'paddy' | 'grass', string]> = [];
+  private lightsBuf: Array<[number, number, number]> = [];
 
   private world: WorldState;
   private undoStack: WorldState[] = [];
@@ -112,15 +126,30 @@ export class IslandEngine {
     this.ctx = this.buffer.getContext('2d', { alpha: false })!;
     this.ctx.imageSmoothingEnabled = false;
 
+    this.skyCanvas = document.createElement('canvas');
+    this.terrainCanvas = document.createElement('canvas');
+    this.lightCanvas = document.createElement('canvas');
+
     this.cloudCanvas = this.buildCloudPattern();
     this.glowSprite = this.buildDitherGlow();
 
     this.callbacks = callbacks;
     this.world = loadWorld();
+    this.terrainOriginX = (this.world.size * TILE_W) / 2;
+    this.terrainOriginY = 48;
+    this.terrainCanvas.width = this.world.size * TILE_W;
+    this.terrainCanvas.height = this.world.size * TILE_H + 96;
 
-    // Center camera on the shrine/pond heart of the island
+    // Deterministic pixel star positions (normalized 0..1)
+    for (let i = 0; i < 48; i++) {
+      const sx = ((i * 73 + 19) % 100) / 100;
+      const sy = ((i * 41 + 7) % 100) / 100;
+      this.stars.push([sx, sy, i % 5 === 0 ? 2 : 1]);
+    }
+
+    // Center camera slightly higher so sky + horizon + full island frame beautifully
     this.camX = 0;
-    this.camY = (this.world.size * TILE_H) / 2 - 10;
+    this.camY = (this.world.size * TILE_H) / 2 - 22;
 
     this.initAmbientLife();
     this.resize();
@@ -155,26 +184,25 @@ export class IslandEngine {
   }
 
   private buildDitherGlow(): HTMLCanvasElement {
-    const size = 64;
+    const size = 48;
     const c = document.createElement('canvas');
     c.width = size;
     c.height = size;
     const ctx = c.getContext('2d')!;
-    const img = ctx.createImageData(size, size);
-    const half = size / 2;
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const d = Math.hypot(x - half, y - half) / half;
-        if (d < 1 && bayerThreshold(x, y) < (1 - d) * (1 - d) * 0.85) {
-          const i = (y * size + x) * 4;
-          img.data[i] = 255;
-          img.data[i + 1] = 210;
-          img.data[i + 2] = 128;
-          img.data[i + 3] = 140;
-        }
-      }
-    }
-    ctx.putImageData(img, 0, 0);
+    const grad = ctx.createRadialGradient(
+      size / 2,
+      size / 2,
+      1,
+      size / 2,
+      size / 2,
+      size / 2
+    );
+    grad.addColorStop(0, 'rgba(255, 224, 150, 0.42)');
+    grad.addColorStop(0.35, 'rgba(255, 186, 98, 0.2)');
+    grad.addColorStop(0.7, 'rgba(235, 130, 68, 0.06)');
+    grad.addColorStop(1, 'rgba(235, 130, 68, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
     return c;
   }
 
@@ -224,9 +252,11 @@ export class IslandEngine {
     this.displayCanvas.width = w;
     this.displayCanvas.height = h;
     this.displayCtx.imageSmoothingEnabled = false;
+    // +2 art-pixel margin enables smooth sub-pixel remainder on the final blit
     this.buffer.width = Math.max(120, Math.ceil(w / this.zoom) + 2);
     this.buffer.height = Math.max(80, Math.ceil(h / this.zoom) + 2);
     this.ctx.imageSmoothingEnabled = false;
+    this.skyDirty = true;
   }
 
   // Public setters driven by React UI (no game-loop React re-renders)
@@ -268,12 +298,16 @@ export class IslandEngine {
   }
 
   setTimeOfDay(t: TimeOfDay) {
+    if (this.timeOfDay === t) return;
     this.timeOfDay = t;
+    this.skyDirty = true;
     islandAudio.playUi();
   }
 
   setSeason(s: Season) {
+    if (this.season === s) return;
     this.season = s;
+    this.terrainDirty = true;
     islandAudio.playUi();
   }
 
@@ -287,6 +321,8 @@ export class IslandEngine {
     if (!prev) return;
     this.redoStack.push(cloneWorld(this.world));
     this.world = prev;
+    this.terrainDirty = true;
+    this.objectsDirty = true;
     this.scheduleSave();
     this.notifyHistory();
     islandAudio.playErase();
@@ -297,6 +333,8 @@ export class IslandEngine {
     if (!next) return;
     this.undoStack.push(cloneWorld(this.world));
     this.world = next;
+    this.terrainDirty = true;
+    this.objectsDirty = true;
     this.scheduleSave();
     this.notifyHistory();
     islandAudio.playPlace();
@@ -305,6 +343,8 @@ export class IslandEngine {
   resetWorld() {
     this.pushUndo();
     this.world = createInitialWorld();
+    this.terrainDirty = true;
+    this.objectsDirty = true;
     clearSavedWorld();
     this.notifyHistory();
     islandAudio.playUi();
@@ -407,8 +447,8 @@ export class IslandEngine {
       this.dragging = true;
     }
     if (this.dragging) {
-      this.camX -= dx / this.zoom;
-      this.camY -= dy / this.zoom;
+      this.camX = Math.max(-240, Math.min(240, this.camX - dx / this.zoom));
+      this.camY = Math.max(96, Math.min(340, this.camY - dy / this.zoom));
     }
     this.lastPointerX = e.clientX;
     this.lastPointerY = e.clientY;
@@ -448,6 +488,7 @@ export class IslandEngine {
       if (hitIdx >= 0) {
         this.pushUndo();
         this.world.objects.splice(hitIdx, 1);
+        this.objectsDirty = true;
         this.spawnDust(tx, ty, tile.elev);
         this.scheduleSave();
         this.notifyHistory();
@@ -455,6 +496,7 @@ export class IslandEngine {
       } else if (tile.path !== 'none') {
         this.pushUndo();
         tile.path = 'none';
+        this.terrainDirty = true;
         this.scheduleSave();
         this.notifyHistory();
         islandAudio.playErase();
@@ -488,6 +530,7 @@ export class IslandEngine {
         tile.ground = 'grass';
         tile.elev = Math.max(1, tile.elev);
       }
+      this.terrainDirty = true;
       this.spawnDust(tx, ty, tile.elev);
       this.scheduleSave();
       this.notifyHistory();
@@ -508,6 +551,7 @@ export class IslandEngine {
           : def.id === 'paddy'
           ? 'paddy'
           : 'none';
+      this.terrainDirty = true;
       this.spawnDust(tx, ty, tile.elev);
       this.scheduleSave();
       this.notifyHistory();
@@ -521,15 +565,17 @@ export class IslandEngine {
     this.world.objects = this.world.objects.filter(
       (o) => !(o.tx === tx && o.ty === ty)
     );
+    const uid = nextUid();
     this.world.objects.push({
-      uid: nextUid(),
+      uid,
       id: def.id,
       tx,
       ty,
       variant: this.variant % def.variants,
       facing: def.hasFacings ? this.facing : 0,
-      popTimer: 0.22,
     });
+    this.popEnds.set(uid, this.elapsed + 0.22);
+    this.objectsDirty = true;
     this.spawnDust(tx, ty, tile.elev);
     this.scheduleSave();
     this.notifyHistory();
@@ -633,7 +679,8 @@ export class IslandEngine {
       const p = this.particles[i];
       p.life += dt;
       if (p.life >= p.maxLife || p.z < 0) {
-        this.particles.splice(i, 1);
+        const last = this.particles.pop()!;
+        if (i < this.particles.length) this.particles[i] = last;
         continue;
       }
       p.x += p.vx * dt + (p.kind === 'petal' || p.kind === 'snow' ? Math.sin(this.elapsed * 2 + p.phase) * 0.25 : 0);
@@ -647,7 +694,7 @@ export class IslandEngine {
       k.ang += Math.sin(this.elapsed * 0.9 + k.speed * 10) * dt * 0.6;
       const nx = k.x + Math.cos(k.ang) * k.speed * dt;
       const ny = k.y + Math.sin(k.ang) * k.speed * dt;
-      if (Math.hypot((nx - 18.2) / 1.2, (ny - 14.5) / 0.95) < 1.55) {
+      if (Math.hypot((nx - 18.0) / 1.2, (ny - 14.5) / 0.95) < 1.5) {
         k.x = nx;
         k.y = ny;
       } else {
@@ -666,12 +713,12 @@ export class IslandEngine {
     }
   }
 
-  private drawDiamond(
+  private drawDiamondTo(
+    c: CanvasRenderingContext2D,
     wx: number,
     wy: number,
     color: string
   ) {
-    const c = this.ctx;
     c.fillStyle = color;
     const x = Math.round(wx);
     const y = Math.round(wy);
@@ -681,116 +728,316 @@ export class IslandEngine {
     }
   }
 
-  private drawTileSides(wx: number, wy: number, h: number, leftCol: string, rightCol: string) {
-    const c = this.ctx;
+  private drawTileSideFaces(
+    c: CanvasRenderingContext2D,
+    wx: number,
+    wy: number,
+    leftH: number,
+    rightH: number,
+    leftCol: string,
+    rightCol: string,
+    lipCol: string,
+    strataL: string,
+    strataR: string,
+    baseContact: string
+  ) {
     const x = Math.round(wx);
     const y = Math.round(wy);
-    const sh = Math.round(h);
-    if (sh <= 0) return;
 
-    // Left cliff face
-    c.fillStyle = leftCol;
-    for (let dx = -TILE_W / 2; dx < 0; dx++) {
-      const topY = y + TILE_H / 2 + Math.floor(((dx + TILE_W / 2) * (TILE_H / 2)) / (TILE_W / 2));
-      c.fillRect(x + dx, topY, 1, sh);
+    if (leftH > 0) {
+      for (let dx = -TILE_W / 2; dx < 0; dx++) {
+        const topY = y + TILE_H / 2 + Math.floor(((dx + TILE_W / 2) * (TILE_H / 2)) / (TILE_W / 2));
+        c.fillStyle = leftCol;
+        c.fillRect(x + dx, topY, 1, leftH);
+        // Subtle horizontal earth strata band
+        if (leftH >= 7) {
+          c.fillStyle = strataL;
+          c.fillRect(x + dx, topY + 4, 1, 2);
+        }
+        // Grass/sand overhanging lip
+        c.fillStyle = lipCol;
+        c.fillRect(x + dx, topY, 1, Math.min(2, leftH));
+        // Darker contact line where cliff meets lower tile/water
+        c.fillStyle = baseContact;
+        c.fillRect(x + dx, topY + leftH - 1, 1, 1);
+      }
     }
-    // Right cliff face
-    c.fillStyle = rightCol;
-    for (let dx = 0; dx < TILE_W / 2; dx++) {
-      const topY = y + TILE_H - Math.floor((dx * (TILE_H / 2)) / (TILE_W / 2));
-      c.fillRect(x + dx, topY, 1, sh);
+
+    if (rightH > 0) {
+      for (let dx = 0; dx < TILE_W / 2; dx++) {
+        const topY = y + TILE_H - Math.floor((dx * (TILE_H / 2)) / (TILE_W / 2));
+        c.fillStyle = rightCol;
+        c.fillRect(x + dx, topY, 1, rightH);
+        if (rightH >= 7) {
+          c.fillStyle = strataR;
+          c.fillRect(x + dx, topY + 4, 1, 2);
+        }
+        c.fillStyle = lipCol;
+        c.fillRect(x + dx, topY, 1, 1);
+        c.fillStyle = baseContact;
+        c.fillRect(x + dx, topY + rightH - 1, 1, 1);
+      }
     }
   }
 
-  private renderWorld() {
-    const c = this.ctx;
+  /** Pre-bake Bayer-dithered sky gradient, sun/crescent moon, horizon mountains & diagonal light wash */
+  private bakeSkyAndLight() {
     const bw = this.buffer.width;
     const bh = this.buffer.height;
     const grade = getTimeGrade(this.timeOfDay);
-    const grass = getGrassRamp(this.season);
 
-    // Sky / deep ocean backdrop
-    c.fillStyle = RAMPS.water[0];
-    c.fillRect(0, 0, bw, bh);
+    this.skyCanvas.width = bw;
+    this.skyCanvas.height = bh;
+    const c = this.skyCanvas.getContext('2d', { alpha: false })!;
+    c.imageSmoothingEnabled = false;
 
-    // Soft distant horizon gradient
-    const skyH = Math.floor(bh * 0.28);
-    for (let y = 0; y < skyH; y++) {
-      if (bayerThreshold(0, y) > y / skyH) {
-        c.fillStyle = grade.skyTop;
+    const horizonY = Math.round(bh * 0.25);
+
+    // 1. Multi-stop 4x4 Bayer-dithered sky gradient
+    const stops = [grade.skyTop, grade.skyMid, grade.skyBottom, grade.horizonBand];
+    for (let y = 0; y < horizonY; y++) {
+      const t = (y / Math.max(1, horizonY - 1)) * (stops.length - 1);
+      const idx = Math.min(stops.length - 2, Math.floor(t));
+      const frac = t - idx;
+      for (let x = 0; x < bw; x++) {
+        c.fillStyle = bayerThreshold(x, y) < frac ? stops[idx + 1] : stops[idx];
+        c.fillRect(x, y, 1, 1);
+      }
+    }
+
+    // 2. Crisp pixel sun or crescent moon with Bayer-dithered halo
+    const sunX = Math.round(bw * grade.sunFracX);
+    const sunY = Math.round(bh * grade.sunFracY);
+    const sunR = this.timeOfDay === 'noon' ? 9 : 11;
+    const haloR = sunR * 3;
+    for (let y = Math.max(0, sunY - haloR); y < Math.min(horizonY, sunY + haloR); y++) {
+      for (let x = Math.max(0, sunX - haloR); x < Math.min(bw, sunX + haloR); x++) {
+        const d = Math.hypot(x - sunX, y - sunY);
+        if (d <= sunR) {
+          if (grade.crescent && Math.hypot(x - (sunX - 4), y - (sunY - 1)) <= sunR - 1) {
+            continue;
+          }
+          c.fillStyle = grade.sunColor;
+          c.fillRect(x, y, 1, 1);
+        } else if (d <= haloR) {
+          const f = 1 - (d - sunR) / (haloR - sunR);
+          if (bayerThreshold(x, y) < f * f * 0.65) {
+            c.fillStyle = grade.sunHalo;
+            c.fillRect(x, y, 1, 1);
+          }
+        }
+      }
+    }
+
+    // 3. Soft pixel-art distant clouds drifting above the horizon
+    const cloudCol = this.timeOfDay === 'night' ? '#2A3F68' : grade.horizonBand;
+    for (const [cxF, cyF, rw, rh] of [
+      [0.34, 0.13, 18, 4],
+      [0.64, 0.16, 22, 5],
+      [0.86, 0.1, 14, 3],
+    ] as const) {
+      const cx = Math.round(bw * cxF);
+      const cy = Math.round(bh * cyF);
+      c.fillStyle = cloudCol;
+      for (let dy = -rh; dy <= rh; dy++) {
+        const span = Math.round(rw * Math.sqrt(Math.max(0, 1 - (dy / (rh + 0.5)) ** 2)));
+        c.fillRect(cx - span, cy + dy, span * 2, 1);
+      }
+    }
+
+    // 4. Distant Japanese archipelago mountain silhouette along horizon
+    c.fillStyle = grade.horizonMountain;
+    for (let x = 0; x < bw; x++) {
+      const ridge =
+        Math.abs(Math.sin(x * 0.021 + 0.7)) * 8 +
+        Math.abs(Math.sin(x * 0.053 + 2.1)) * 4 +
+        1;
+      const h = Math.round(ridge);
+      c.fillRect(x, horizonY - h, 1, h);
+    }
+
+    // 5. Seamless ocean base gradient below horizon (horizonBand -> oceanDeep)
+    const oceanFadeH = Math.round(bh * 0.14);
+    for (let y = horizonY; y < bh; y++) {
+      const d = y - horizonY;
+      if (d < oceanFadeH) {
+        const frac = d / oceanFadeH;
+        const cTop = this.timeOfDay === 'night' ? grade.horizonMountain : RAMPS.water[1];
+        for (let x = 0; x < bw; x++) {
+          c.fillStyle = bayerThreshold(x, y) < frac ? grade.oceanDeep : cTop;
+          c.fillRect(x, y, 1, 1);
+        }
+      } else {
+        c.fillStyle = grade.oceanDeep;
         c.fillRect(0, y, bw, 1);
       }
     }
 
-    // Whole-pixel camera offset
-    const camXi = Math.round(this.camX);
-    const camYi = Math.round(this.camY);
-    const ox = Math.floor(bw / 2) - camXi;
-    const oy = Math.floor(bh / 2) - camYi;
+    // 6. Sun/moon shimmer reflection path on the distant ocean
+    for (let dy = 2; dy < Math.min(28, bh - horizonY); dy += 2) {
+      const spread = 6 + Math.floor(dy * 0.55);
+      const y = horizonY + dy;
+      c.fillStyle = dy < 10 ? grade.sunColor : grade.sunHalo;
+      for (let x = sunX - spread; x <= sunX + spread; x += 3) {
+        if ((x + dy) % 5 < 2) c.fillRect(x, y, 2, 1);
+      }
+    }
+
+    // 7. Pre-bake diagonal top-left -> bottom-right light wash canvas
+    this.lightCanvas.width = bw;
+    this.lightCanvas.height = bh;
+    const lc = this.lightCanvas.getContext('2d')!;
+    const grad = lc.createLinearGradient(0, 0, bw, bh);
+    grad.addColorStop(0, grade.sunWash);
+    grad.addColorStop(0.45, 'rgba(255,255,255,0)');
+    grad.addColorStop(1, grade.shadowWash);
+    lc.globalAlpha = Math.max(grade.sunWashAlpha, grade.shadowWashAlpha);
+    lc.fillStyle = grad;
+    lc.fillRect(0, 0, bw, bh);
+    lc.globalAlpha = 1;
+
+    this.skyDirty = false;
+  }
+
+  /** Pre-bake static terrain, terraced cliffs, strata, AO contact edges & Bayer-dithered ocean bands */
+  private bakeTerrain() {
+    const size = this.world.size;
+    const c = this.terrainCanvas.getContext('2d')!;
+    c.imageSmoothingEnabled = false;
+    c.clearRect(0, 0, this.terrainCanvas.width, this.terrainCanvas.height);
+
+    const grass = getGrassRamp(this.season);
+
+    // Compute exact BFS distance from land for every water tile -> seamless depth bands
+    const waterDist = new Int16Array(size * size);
+    const queue: number[] = [];
+    for (let i = 0; i < size * size; i++) {
+      if (this.world.tiles[i].ground !== 'water') {
+        waterDist[i] = 0;
+        queue.push(i);
+      } else {
+        waterDist[i] = 99;
+      }
+    }
+    let head = 0;
+    while (head < queue.length) {
+      const cur = queue[head++];
+      const cx = cur % size;
+      const cy = (cur / size) | 0;
+      const nd = waterDist[cur] + 1;
+      if (nd > 5) continue;
+      for (const [nx, ny] of [
+        [cx - 1, cy],
+        [cx + 1, cy],
+        [cx, cy - 1],
+        [cx, cy + 1],
+      ] as const) {
+        if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
+        const ni = tileIndex(size, nx, ny);
+        if (waterDist[ni] > nd) {
+          waterDist[ni] = nd;
+          queue.push(ni);
+        }
+      }
+    }
+
+    this.shimmerTiles = [];
+    this.animTiles = [];
 
     c.save();
-    c.translate(ox, oy);
+    c.translate(this.terrainOriginX, this.terrainOriginY);
 
-    const size = this.world.size;
-    const shimmerFrame = Math.floor(this.elapsed * 3) % 4;
-    const windPhase = this.elapsed * (this.weather === 'windy' ? 4.2 : 1.9);
-
-    // Render terrain back-to-front
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
-        const t: TileData = this.world.tiles[tileIndex(size, x, y)];
+        const idx = tileIndex(size, x, y);
+        const t: TileData = this.world.tiles[idx];
         const [wx, wy] = this.tileToWorld(x, y, t.elev);
 
         if (t.ground === 'water') {
-          // Animated turquoise depth bands
-          const isPond = Math.hypot((x - 18.2) / 1.4, (y - 14.5) / 1.1) < 2.6;
-          const adjLand =
-            (x > 0 && this.world.tiles[tileIndex(size, x - 1, y)].ground !== 'water') ||
-            (x < size - 1 && this.world.tiles[tileIndex(size, x + 1, y)].ground !== 'water') ||
-            (y > 0 && this.world.tiles[tileIndex(size, x, y - 1)].ground !== 'water') ||
-            (y < size - 1 && this.world.tiles[tileIndex(size, x, y + 1)].ground !== 'water');
+          const d = waterDist[idx];
+          const isPond = Math.hypot((x - 18.0) / 1.4, (y - 14.5) / 1.2) < 2.6;
+          if (d >= 4 && !isPond) continue; // blends invisibly into oceanDeep sky backdrop
 
-          const col = isPond
-            ? RAMPS.water[2]
-            : adjLand
-            ? RAMPS.water[2]
-            : (x + y + shimmerFrame) % 7 === 0
-            ? RAMPS.water[2]
-            : RAMPS.water[1];
-          this.drawDiamond(wx, wy, col);
+          // Solid teal inside the koi pond; Bayer-dithered fade only on outer ocean
+          const col =
+            d === 1
+              ? RAMPS.water[2]
+              : RAMPS.water[1];
 
-          // Animated lapping shoreline foam
-          if (adjLand) {
-            const lap = (shimmerFrame + x + y) % 3 === 0;
-            c.fillStyle = RAMPS.water[4];
-            if (lap) {
-              c.fillRect(Math.round(wx - 5), Math.round(wy + 6), 4, 1);
-              c.fillRect(Math.round(wx + 2), Math.round(wy + 9), 5, 1);
+          if (d >= 2 && !isPond) {
+            const density = d === 2 ? 0.78 : 0.34;
+            c.fillStyle = col;
+            const ix = Math.round(wx);
+            const iy = Math.round(wy);
+            for (let dy = 0; dy < TILE_H; dy++) {
+              const half = dy < TILE_H / 2 ? (dy + 1) * 2 : (TILE_H - dy) * 2;
+              for (let dx = -half; dx < half; dx++) {
+                if (bayerThreshold(ix + dx, iy + dy) < density) {
+                  c.fillRect(ix + dx, iy + dy, 1, 1);
+                }
+              }
             }
+          } else {
+            this.drawDiamondTo(c, wx, wy, col);
+          }
+
+          if (d === 1 || (d <= 2 && (x + y) % 2 === 0)) {
+            this.shimmerTiles.push([x, y, wx, wy, d === 1]);
           }
           continue;
         }
 
-        // Earth cliff sides under raised terrace edges
-        const sideH = t.elev * ELEV_H + 6;
-        const leftCol = t.ground === 'sand' ? RAMPS.sand[0] : RAMPS.earth[2];
-        const rightCol = t.ground === 'sand' ? '#846041' : RAMPS.earth[1];
-        this.drawTileSides(wx, wy, sideH, leftCol, rightCol);
+        // Neighbor-aware cliff heights (no floating skirts!)
+        const fl = y + 1 < size ? this.world.tiles[tileIndex(size, x, y + 1)] : null;
+        const fr = x + 1 < size ? this.world.tiles[tileIndex(size, x + 1, y)] : null;
+        const leftElev = fl ? fl.elev : 0;
+        const rightElev = fr ? fr.elev : 0;
+        const leftDrop = t.elev > leftElev ? (t.elev - leftElev) * ELEV_H + (leftElev === 0 ? 2 : 0) : 0;
+        const rightDrop = t.elev > rightElev ? (t.elev - rightElev) * ELEV_H + (rightElev === 0 ? 2 : 0) : 0;
 
-        // Top tile surface with large-scale subtle variation
+        const leftCol = t.ground === 'sand' ? RAMPS.sand[1] : RAMPS.earth[2];
+        const rightCol = t.ground === 'sand' ? RAMPS.sand[0] : RAMPS.earth[1];
+        const strataL = t.ground === 'sand' ? RAMPS.sand[0] : RAMPS.earth[1];
+        const strataR = t.ground === 'sand' ? '#805D3F' : RAMPS.earth[0];
+        const lipCol =
+          t.ground === 'sand'
+            ? RAMPS.sand[2]
+            : this.season === 'winter'
+            ? RAMPS.snow[1]
+            : grass[1];
+        const baseContact = t.elev === 1 && (leftElev === 0 || rightElev === 0)
+          ? RAMPS.water[0]
+          : RAMPS.earth[0];
+
+        this.drawTileSideFaces(
+          c,
+          wx,
+          wy,
+          leftDrop,
+          rightDrop,
+          leftCol,
+          rightCol,
+          lipCol,
+          strataL,
+          strataR,
+          baseContact
+        );
+
+        // Top tile surface using smooth meadow clusters (zero diamond checkerboard!)
+        const meadow =
+          Math.sin(x * 0.55 + Math.cos(y * 0.45) * 1.1) *
+          Math.cos(y * 0.5 - Math.sin(x * 0.4) * 0.8);
         let topCol =
           t.ground === 'sand'
-            ? t.seed > 0.5
-              ? RAMPS.sand[2]
-              : RAMPS.sand[1]
-            : t.seed > 0.68
+            ? meadow > 0.25
+              ? RAMPS.sand[1]
+              : RAMPS.sand[2]
+            : meadow > 0.36
             ? grass[3]
-            : t.seed > 0.25
-            ? grass[2]
-            : grass[1];
+            : grass[2];
 
         if (t.path === 'stone') {
-          topCol = t.seed > 0.5 ? RAMPS.stone[2] : RAMPS.stone[3];
+          topCol = RAMPS.stone[2];
         } else if (t.path === 'dirt') {
           topCol = RAMPS.sand[0];
         } else if (t.path === 'gravel') {
@@ -799,55 +1046,157 @@ export class IslandEngine {
           topCol = getPaddyColor(this.season, 0);
         }
 
-        this.drawDiamond(wx, wy, topCol);
+        this.drawDiamondTo(c, wx, wy, topCol);
 
-        // Stone path joints or rice paddy stalks
+        // Subtle organic micro-variation pixels inside grass so seams disappear
+        if (t.ground === 'grass' && t.path === 'none') {
+          if (t.seed > 0.55) {
+            c.fillStyle = meadow > 0.36 ? grass[2] : grass[3];
+            c.fillRect(Math.round(wx - 6 + ((t.seed * 13) | 0) % 10), Math.round(wy + 6), 3, 2);
+          }
+          if (t.seed < 0.28) {
+            c.fillStyle = grass[1];
+            c.fillRect(Math.round(wx + 2), Math.round(wy + 9), 3, 1);
+          }
+        }
+
+        // Subtle sunlit rim highlight on raised cliff top-left edge
+        if (leftElev < t.elev) {
+          c.fillStyle = t.ground === 'sand' ? '#F5DEB0' : grass[4];
+          for (let dx = -TILE_W / 2 + 2; dx < 0; dx += 2) {
+            const ey = wy + TILE_H / 2 + Math.floor(((dx + TILE_W / 2) * (TILE_H / 2)) / (TILE_W / 2)) - 1;
+            c.fillRect(Math.round(wx + dx), Math.round(ey), 2, 1);
+          }
+        }
+
+        // Stone path joints or sand pebbles
         if (t.path === 'stone') {
           c.fillStyle = RAMPS.stone[1];
-          c.fillRect(Math.round(wx - 3), Math.round(wy + 6), 1, 3);
-          c.fillRect(Math.round(wx + 4), Math.round(wy + 8), 2, 1);
+          c.fillRect(Math.round(wx - 4), Math.round(wy + 5), 2, 1);
+          c.fillRect(Math.round(wx + 2), Math.round(wy + 8), 3, 1);
+          c.fillRect(Math.round(wx - 1), Math.round(wy + 11), 2, 1);
+        } else if (t.ground === 'sand' && t.seed > 0.78) {
+          c.fillStyle = RAMPS.sand[0];
+          c.fillRect(Math.round(wx - 3), Math.round(wy + 7), 1, 1);
+          c.fillRect(Math.round(wx + 4), Math.round(wy + 9), 1, 1);
         } else if (t.path === 'paddy') {
-          const sway = Math.round(Math.sin(windPhase + x * 0.6) * 0.6);
-          c.fillStyle = getPaddyColor(this.season, 2);
-          for (const px of [-6, -2, 2, 6]) {
-            c.fillRect(Math.round(wx + px + sway), Math.round(wy + 5), 1, 3);
-            c.fillRect(Math.round(wx + px - 1), Math.round(wy + 9), 1, 3);
-          }
+          this.animTiles.push([x, y, wx, wy, 'paddy', getPaddyColor(this.season, 2)]);
         } else if (t.ground === 'grass' && t.path === 'none' && t.seed > 0.72) {
-          // Windy grass tufts
-          const sway = Math.sin(windPhase + x * 0.5 + y * 0.4) > 0.2 ? 1 : 0;
-          c.fillStyle = grass[4];
-          c.fillRect(Math.round(wx + sway), Math.round(wy + 6), 1, 2);
-          c.fillRect(Math.round(wx + 2), Math.round(wy + 8), 1, 2);
+          this.animTiles.push([x, y, wx, wy, 'grass', grass[4]]);
+        }
+
+        // Subtle AO strip where a taller terrace stands directly behind-left
+        const bl = y > 0 ? this.world.tiles[tileIndex(size, x, y - 1)] : null;
+        if (bl && bl.elev > t.elev) {
+          c.fillStyle = 'rgba(22, 26, 44, 0.22)';
+          c.fillRect(Math.round(wx - 8), Math.round(wy + 2), 16, 2);
         }
       }
     }
 
-    // Swimming koi inside translucent pond
+    c.restore();
+    this.terrainDirty = false;
+  }
+
+  private renderWorld() {
+    if (this.skyDirty) this.bakeSkyAndLight();
+    if (this.terrainDirty) this.bakeTerrain();
+    if (this.objectsDirty) {
+      this.sortedObjects = [...this.world.objects].sort(
+        (a, b) => a.tx + a.ty - (b.tx + b.ty) || a.tx - b.tx
+      );
+      this.objectsDirty = false;
+    }
+
+    const c = this.ctx;
+    const bw = this.buffer.width;
+    const bh = this.buffer.height;
+    const grade = getTimeGrade(this.timeOfDay);
+
+    // 1. Pre-baked sky, sun/moon, horizon mountains, and seamless deep ocean
+    c.drawImage(this.skyCanvas, 0, 0);
+
+    // Subtle twinkling stars at dawn/dusk/night
+    if (grade.stars) {
+      const starMaxY = Math.round(bh * 0.2);
+      c.fillStyle = '#FFF9E8';
+      for (let i = 0; i < this.stars.length; i++) {
+        const [sx, sy, sz] = this.stars[i];
+        if (Math.sin(this.elapsed * 2.2 + i * 1.7) > -0.25) {
+          c.fillRect(Math.round(sx * bw), Math.round(sy * starMaxY), sz, sz);
+        }
+      }
+    }
+
+    // Whole-pixel camera offset (fractional remainder applied in blitToScreen!)
+    const camXi = Math.floor(this.camX);
+    const camYi = Math.floor(this.camY);
+    const ox = Math.floor(bw / 2) - camXi;
+    const oy = Math.floor(bh / 2) - camYi;
+
+    c.save();
+    c.translate(ox, oy);
+
+    // 2. Single drawImage for all 784 static terrain tiles, cliffs, strata & depth bands!
+    c.drawImage(this.terrainCanvas, -this.terrainOriginX, -this.terrainOriginY);
+
+    const shimmerFrame = Math.floor(this.elapsed * 3) % 4;
+    const windPhase = this.elapsed * (this.weather === 'windy' ? 4.2 : 1.9);
+
+    // 3. Lightweight animated water shimmer & lapping shoreline foam
+    c.fillStyle = RAMPS.water[4];
+    for (let i = 0; i < this.shimmerTiles.length; i++) {
+      const [x, y, wx, wy, adjLand] = this.shimmerTiles[i];
+      if (adjLand) {
+        if ((shimmerFrame + x + y) % 3 === 0) {
+          c.fillRect(Math.round(wx - 5), Math.round(wy + 6), 4, 1);
+          c.fillRect(Math.round(wx + 2), Math.round(wy + 9), 5, 1);
+        }
+      } else if ((x + y + shimmerFrame) % 6 === 0) {
+        c.fillRect(Math.round(wx - 2), Math.round(wy + 7), 4, 1);
+      }
+    }
+
+    // 4. Swaying rice paddy stalks & windy grass tufts
+    for (let i = 0; i < this.animTiles.length; i++) {
+      const [x, y, wx, wy, kind, col] = this.animTiles[i];
+      c.fillStyle = col;
+      if (kind === 'paddy') {
+        const sway = Math.round(Math.sin(windPhase + x * 0.6) * 0.6);
+        for (const px of [-6, -2, 2, 6]) {
+          c.fillRect(Math.round(wx + px + sway), Math.round(wy + 5), 1, 3);
+          c.fillRect(Math.round(wx + px - 1), Math.round(wy + 9), 1, 3);
+        }
+      } else {
+        const sway = Math.sin(windPhase + x * 0.5 + y * 0.4) > 0.2 ? 1 : 0;
+        c.fillRect(Math.round(wx + sway), Math.round(wy + 6), 1, 2);
+        c.fillRect(Math.round(wx + 2), Math.round(wy + 8), 1, 2);
+      }
+    }
+
+    // 5. Swimming koi inside the pond
     for (const k of this.kois) {
       const [kx, ky] = this.tileToWorld(k.x, k.y, 0);
       c.fillStyle = k.color;
       c.fillRect(Math.round(kx), Math.round(ky + 7), 3, 2);
-      c.fillStyle = RAMPS.water[4];
       if (Math.sin(this.elapsed * 4 + k.x) > 0.4) {
+        c.fillStyle = RAMPS.water[4];
         c.fillRect(Math.round(kx - 1), Math.round(ky + 8), 1, 1);
       }
     }
 
-    // Depth-sorted objects (sort by tile-space front corner x + y)
-    const sorted = [...this.world.objects].sort(
-      (a, b) => a.tx + a.ty - (b.tx + b.ty) || a.tx - b.tx
-    );
+    // 6. Depth-sorted objects (cached array, no per-frame sort!)
+    const size = this.world.size;
+    const lights = this.lightsBuf;
+    lights.length = 0;
 
-    const lightsToDraw: Array<[number, number, number]> = [];
-
-    for (const obj of sorted) {
+    for (let i = 0; i < this.sortedObjects.length; i++) {
+      const obj = this.sortedObjects[i];
       const tile = this.world.tiles[tileIndex(size, obj.tx, obj.ty)];
       if (!tile) continue;
       const def = ITEM_MAP[obj.id];
       const [wx, wy] = this.tileToWorld(obj.tx, obj.ty, tile.elev);
 
-      // Local wind-wave frame pick
       const frame =
         obj.id === 'watermill'
           ? Math.floor(this.elapsed * 6) % 8
@@ -865,21 +1214,27 @@ export class IslandEngine {
       );
 
       let popOffset = 0;
-      if (obj.popTimer && obj.popTimer > 0) {
-        obj.popTimer = Math.max(0, obj.popTimer - 0.016);
-        popOffset = -Math.round(Math.sin((obj.popTimer / 0.22) * Math.PI) * 4);
+      const popEnd = this.popEnds.get(obj.uid);
+      if (popEnd !== undefined) {
+        const rem = popEnd - this.elapsed;
+        if (rem <= 0) this.popEnds.delete(obj.uid);
+        else popOffset = -Math.round(Math.sin((rem / 0.22) * Math.PI) * 4);
       }
 
-      const drawX = Math.round(wx - sp.anchorX);
-      const drawY = Math.round(wy + TILE_H / 2 - sp.anchorY + popOffset);
-      c.drawImage(sp.canvas, drawX, drawY);
+      c.drawImage(
+        sp.canvas,
+        Math.round(wx - sp.anchorX),
+        Math.round(wy + TILE_H / 2 - sp.anchorY + popOffset)
+      );
 
       if (grade.lightsOn && def?.emitsLight) {
-        lightsToDraw.push([wx, wy - 4, def.lightRadius ?? 20]);
+        const lx = wx + (def.lightOffsetX ?? 0) * (obj.facing % 2 === 1 ? -1 : 1);
+        const ly = wy + (def.lightOffsetY ?? -6);
+        lights.push([lx, ly, def.lightRadius ?? 20]);
       }
     }
 
-    // Ghost placement preview
+    // 7. Ghost placement preview
     if (this.hoverTile && (this.activeTool || this.eraser)) {
       const [hx, hy] = this.hoverTile;
       const tile = this.world.tiles[tileIndex(size, hx, hy)];
@@ -891,7 +1246,7 @@ export class IslandEngine {
           ? this.canPlace(hx, hy, this.activeTool)
           : false;
         c.globalAlpha = 0.55;
-        this.drawDiamond(wx, wy, valid ? '#5BD47A' : '#E05252');
+        this.drawDiamondTo(c, wx, wy, valid ? '#5BD47A' : '#E05252');
         c.globalAlpha = 1;
 
         if (!this.eraser && this.activeTool) {
@@ -917,8 +1272,9 @@ export class IslandEngine {
       }
     }
 
-    // Pooled particles
-    for (const p of this.particles) {
+    // 8. Pooled particles
+    for (let i = 0; i < this.particles.length; i++) {
+      const p = this.particles[i];
       const px = Math.round(p.x);
       const py = Math.round(p.y - p.z);
       c.fillStyle = p.color;
@@ -933,7 +1289,7 @@ export class IslandEngine {
       }
     }
 
-    // Flying birds with 2-frame wing flaps + ground shadows
+    // 9. Flying birds with 2-frame wing flaps + ground shadows
     const flap = Math.floor(this.elapsed * 6) % 2;
     for (const b of this.birds) {
       const bx = Math.round(b.x);
@@ -948,14 +1304,18 @@ export class IslandEngine {
 
     c.restore();
 
-    // Drifting dithered cloud shadows (multiply blend, snapped to whole pixels)
+    // 10. Drifting dithered cloud shadows over the island/ocean (below horizon)
     if (grade.cloudAlpha > 0) {
       c.save();
+      c.beginPath();
+      const hy = Math.round(bh * 0.25);
+      c.rect(0, hy, bw, bh - hy);
+      c.clip();
       c.globalCompositeOperation = 'multiply';
       c.globalAlpha = grade.cloudAlpha;
-      const cxOff = Math.round(this.elapsed * 6) % this.cloudCanvas.width;
+      const cxOff = Math.round(this.elapsed * 5) % this.cloudCanvas.width;
       const cyOff = Math.round(this.elapsed * 2) % this.cloudCanvas.height;
-      for (let y = -this.cloudCanvas.height; y < bh + this.cloudCanvas.height; y += this.cloudCanvas.height) {
+      for (let y = hy - this.cloudCanvas.height; y < bh + this.cloudCanvas.height; y += this.cloudCanvas.height) {
         for (let x = -this.cloudCanvas.width; x < bw + this.cloudCanvas.width; x += this.cloudCanvas.width) {
           c.drawImage(this.cloudCanvas, x + cxOff, y + cyOff);
         }
@@ -963,23 +1323,26 @@ export class IslandEngine {
       c.restore();
     }
 
-    // Time-of-day atmospheric color grade
-    if (grade.ambientDark > 0) {
-      c.fillStyle =
-        this.timeOfDay === 'night'
-          ? `rgba(14, 22, 48, ${grade.ambientDark})`
-          : this.timeOfDay === 'dusk'
-          ? `rgba(92, 44, 58, ${grade.ambientDark})`
-          : `rgba(110, 72, 92, ${grade.ambientDark})`;
+    // 11. Hue-shifted multiply shadow grade (keeps colors rich, never muddy flat alpha)
+    if (grade.multiplyAlpha > 0) {
+      c.save();
+      c.globalCompositeOperation = 'multiply';
+      c.globalAlpha = grade.multiplyAlpha;
+      c.fillStyle = grade.multiplyColor;
       c.fillRect(0, 0, bw, bh);
+      c.restore();
     }
 
-    // Warm dithered lantern & window glow halos
-    if (lightsToDraw.length > 0) {
+    // 12. Directional top-left sunlit -> bottom-right shadow gradient wash
+    c.drawImage(this.lightCanvas, 0, 0);
+
+    // 13. Warm dithered lantern & window glow halos
+    if (lights.length > 0) {
       c.save();
       c.translate(ox, oy);
       c.globalCompositeOperation = 'lighter';
-      for (const [lx, ly, r] of lightsToDraw) {
+      for (let i = 0; i < lights.length; i++) {
+        const [lx, ly, r] = lights[i];
         const s = r * 2;
         c.drawImage(this.glowSprite, Math.round(lx - r), Math.round(ly - r), s, s);
       }
@@ -988,8 +1351,9 @@ export class IslandEngine {
   }
 
   private blitToScreen() {
-    const dw = this.displayCanvas.width;
-    const dh = this.displayCanvas.height;
+    // Apply camera sub-pixel remainder only on the final integer-scaled blit
+    const fracX = this.camX - Math.floor(this.camX);
+    const fracY = this.camY - Math.floor(this.camY);
     this.displayCtx.imageSmoothingEnabled = false;
     this.displayCtx.drawImage(
       this.buffer,
@@ -997,13 +1361,11 @@ export class IslandEngine {
       0,
       this.buffer.width,
       this.buffer.height,
-      0,
-      0,
+      -Math.round(fracX * this.zoom),
+      -Math.round(fracY * this.zoom),
       this.buffer.width * this.zoom,
       this.buffer.height * this.zoom
     );
-    // Keep unused dimensions lint-clean
-    if (dw < 0 || dh < 0) return;
   }
 
   private loop = (ts: number) => {
