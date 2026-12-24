@@ -275,148 +275,238 @@ function hash(x: number, y: number): number {
   return ((h ^ (h >> 16)) >>> 0) / 4294967295;
 }
 
+function compositeOver(dst: PixelBuf, src: PixelBuf) {
+  for (let i = 0; i < dst.data.length; i += 4) {
+    if (src.data[i + 3] > 0) {
+      dst.data[i] = src.data[i];
+      dst.data[i + 1] = src.data[i + 1];
+      dst.data[i + 2] = src.data[i + 2];
+      dst.data[i + 3] = src.data[i + 3];
+    }
+  }
+}
+
+/** Lightly dust exposed top pixels of a layer with crisp snow highlights */
+function applySnowCap(layer: PixelBuf, density = 0.72) {
+  const cap: Array<[number, number, string]> = [];
+  for (let y = 1; y < layer.h; y++) {
+    for (let x = 0; x < layer.w; x++) {
+      if (!layer.isOpaque(x, y)) continue;
+      if (!layer.isOpaque(x, y - 1)) {
+        const h = hash(x * 7, y * 13);
+        if (h < density) {
+          cap.push([x, y, h < density * 0.65 ? RAMPS.snow[2] : RAMPS.snow[1]]);
+          if (y + 1 < layer.h && layer.isOpaque(x, y + 1) && h < density * 0.45) {
+            cap.push([x, y + 1, RAMPS.snow[1]]);
+          }
+        }
+      }
+    }
+  }
+  for (const [x, y, col] of cap) {
+    layer.color(col);
+    layer.px(x, y);
+  }
+}
+
 function drawTree(
   ramp: readonly string[],
   variant: number,
   frame: number,
-  bare = false
+  bare = false,
+  snowy = false
 ): SpriteCanvas {
-  const b = new PixelBuf(44, 52);
-  const cx = 22;
-  const baseY = 46;
+  const b = new PixelBuf(48, 56);
+  const cx = 24;
+  const baseY = 49;
   const sway = [0, 1, 1, 0][frame % 4];
   const lean = variant % 2 === 0 ? -1 : 1;
 
   // Dithered ground shadow toward bottom-right
-  b.ditherEllipse(cx + 4, baseY + 1, 11, 5, '#1A1C2C', 96);
+  b.ditherEllipse(cx + 5, baseY + 1, 12, 5, '#1A1C2C', 96);
 
-  // Trunk & roots
+  // Fallen petals/leaves or snow patch around tree base
+  if (snowy) {
+    b.ditherEllipse(cx, baseY + 1, 10, 4, RAMPS.snow[1], 110);
+  } else if (ramp === RAMPS.sakura || ramp === RAMPS.maple) {
+    for (const [px, py] of [
+      [-8, 1], [-4, 2], [2, 2], [7, 1], [-6, -1], [5, 0],
+    ]) {
+      b.color(ramp[px < 0 ? 3 : 2]);
+      b.px(cx + px, baseY + py);
+    }
+  }
+
+  // Mossy roots + gnarled textured trunk
   b.color(RAMPS.bark[0]);
-  b.line(cx - 2, baseY, cx - 1, baseY - 14);
+  b.line(cx - 4, baseY + 1, cx - 1, baseY - 3);
+  b.line(cx + 4, baseY + 1, cx + 1, baseY - 3);
+  b.rect(cx - 2, baseY - 15, 5, 16);
   b.color(RAMPS.bark[1]);
-  b.rect(cx - 1, baseY - 14, 3, 14);
+  b.rect(cx - 1, baseY - 15, 3, 15);
   b.color(RAMPS.bark[2]);
-  b.line(cx - 1, baseY - 14, cx - 1, baseY - 3);
-  // Branches
+  b.line(cx - 1, baseY - 15, cx - 1, baseY - 2);
+  b.px(cx - 2, baseY - 1);
+  // Subtle bark crevices
+  b.color(RAMPS.bark[0]);
+  b.px(cx + 1, baseY - 6);
+  b.px(cx, baseY - 10);
+  b.px(cx + 1, baseY - 13);
+  // Root moss speck
+  if (!snowy) {
+    b.color(RAMPS.grass[1]);
+    b.px(cx - 3, baseY);
+    b.px(cx + 2, baseY);
+  }
+
+  // Sweeping upper branches
   b.color(RAMPS.bark[1]);
-  b.line(cx, baseY - 13, cx - 6 + sway, baseY - 21);
-  b.line(cx + 1, baseY - 14, cx + 7 + sway, baseY - 22);
-  b.line(cx, baseY - 15, cx + lean * 2 + sway, baseY - 26);
+  b.line(cx, baseY - 13, cx - 7 + sway, baseY - 22);
+  b.line(cx + 1, baseY - 14, cx + 8 + sway, baseY - 23);
+  b.line(cx, baseY - 15, cx + lean * 2 + sway, baseY - 28);
+  b.color(RAMPS.bark[0]);
+  b.line(cx - 1, baseY - 13, cx - 8 + sway, baseY - 21);
 
   if (bare) {
-    // Winter bare silhouette with delicate frost twigs
+    // Winter bare silhouette with delicate frost-crusted twigs
     b.color(RAMPS.bark[1]);
-    b.line(cx - 6 + sway, baseY - 21, cx - 11 + sway, baseY - 27);
-    b.line(cx + 7 + sway, baseY - 22, cx + 11 + sway, baseY - 28);
+    b.line(cx - 7 + sway, baseY - 22, cx - 13 + sway, baseY - 28);
+    b.line(cx - 5 + sway, baseY - 20, cx - 9 + sway, baseY - 20);
+    b.line(cx + 8 + sway, baseY - 23, cx + 13 + sway, baseY - 29);
+    b.line(cx + 5 + sway, baseY - 21, cx + 10 + sway, baseY - 21);
+    b.line(cx + lean * 2 + sway, baseY - 28, cx + lean * 5 + sway, baseY - 35);
     b.color(RAMPS.snow[2]);
-    b.line(cx - 9 + sway, baseY - 25, cx - 3 + sway, baseY - 20);
-    b.line(cx + 3 + sway, baseY - 20, cx + 9 + sway, baseY - 26);
-    b.px(cx + sway, baseY - 26);
+    b.line(cx - 12 + sway, baseY - 28, cx - 4 + sway, baseY - 21);
+    b.line(cx + 4 + sway, baseY - 21, cx + 12 + sway, baseY - 29);
+    b.line(cx + lean * 1 + sway, baseY - 29, cx + lean * 4 + sway, baseY - 35);
+    // Small hanging frost clumps
+    b.color(RAMPS.snow[1]);
+    b.rect(cx - 10 + sway, baseY - 25, 3, 2);
+    b.rect(cx + 7 + sway, baseY - 26, 3, 2);
     b.cleanOrphans();
     return b.toCanvas(cx, baseY);
   }
 
-  // Overlapping leaf clumps shaded individually from top-left
+  // 5-6 overlapping leaf clumps shaded individually from top-left
   const s = variant * 19;
-  const layer = new PixelBuf(44, 52);
-  layer.clump(cx + 5 + sway, baseY - 22, 9, 6.5, ramp, s + 2);
-  layer.clump(cx - 6 + sway, baseY - 21, 9, 6.5, ramp, s + 4);
-  layer.clump(cx + sway * 1.4, baseY - 28, 10, 7, ramp, s + 6);
-  layer.clump(cx - 3 + sway * 1.4, baseY - 32, 7.5, 5.5, ramp, s + 8);
+  const layer = new PixelBuf(48, 56);
+  layer.clump(cx + 6 + sway, baseY - 22, 9.5, 6.5, ramp, s + 2);
+  layer.clump(cx - 7 + sway, baseY - 21, 9.5, 6.5, ramp, s + 4);
+  layer.clump(cx + lean + sway * 1.3, baseY - 28, 10.5, 7.2, ramp, s + 6);
+  layer.clump(cx - 4 + sway * 1.3, baseY - 33, 7.8, 5.5, ramp, s + 8);
+  layer.clump(cx + 5 + sway * 1.3, baseY - 31, 6.8, 5, ramp, s + 12);
   if (variant === 2) {
-    layer.clump(cx + 7 + sway, baseY - 28, 7, 5, ramp, s + 10);
+    layer.clump(cx - 1 + sway * 1.5, baseY - 37, 6.5, 4.5, ramp, s + 10);
   }
+  // Subtle sunlit highlight blossom clusters
+  layer.color(ramp[ramp.length - 1]);
+  layer.px(cx - 5 + sway, baseY - 35);
+  layer.px(cx - 4 + sway, baseY - 35);
+  layer.px(cx - 9 + sway, baseY - 23);
+  if (snowy) applySnowCap(layer, 0.78);
   layer.cleanOrphans();
-  layer.selOut(ramp[0], ramp[1]);
+  layer.selOut(snowy ? RAMPS.snow[0] : ramp[0], ramp[1]);
 
-  // Composite foliage over trunk
-  for (let i = 0; i < b.data.length; i += 4) {
-    if (layer.data[i + 3] > 0) {
-      b.data[i] = layer.data[i];
-      b.data[i + 1] = layer.data[i + 1];
-      b.data[i + 2] = layer.data[i + 2];
-      b.data[i + 3] = layer.data[i + 3];
-    }
-  }
+  compositeOver(b, layer);
   return b.toCanvas(cx, baseY);
 }
 
-function drawPine(season: Season, variant: number, frame: number): SpriteCanvas {
-  const b = new PixelBuf(36, 54);
-  const cx = 18;
-  const baseY = 48;
+function drawPine(snowy: boolean, variant: number, frame: number): SpriteCanvas {
+  const b = new PixelBuf(40, 58);
+  const cx = 20;
+  const baseY = 51;
   const sway = [0, 1, 0, -1][frame % 4];
-  const snowTop = season === 'winter';
 
-  b.ditherEllipse(cx + 3, baseY + 1, 9, 4, '#1A1C2C', 95);
+  b.ditherEllipse(cx + 4, baseY + 1, 10, 4, '#1A1C2C', 95);
+  if (snowy) b.ditherEllipse(cx, baseY + 1, 9, 3.5, RAMPS.snow[1], 110);
+
+  // Textured bark trunk with root flare
   b.color(RAMPS.bark[0]);
-  b.rect(cx - 2, baseY - 12, 4, 12);
+  b.rect(cx - 2, baseY - 13, 5, 13);
+  b.px(cx - 3, baseY - 1);
+  b.px(cx + 3, baseY - 1);
   b.color(RAMPS.bark[1]);
-  b.rect(cx - 1, baseY - 12, 2, 12);
+  b.rect(cx - 1, baseY - 13, 3, 13);
+  b.color(RAMPS.bark[2]);
+  b.line(cx - 1, baseY - 12, cx - 1, baseY - 2);
 
-  const layers = variant === 0 ? 4 : 5;
-  const leaf = new PixelBuf(36, 54);
+  const layers = variant === 0 ? 5 : 6;
+  const leaf = new PixelBuf(40, 58);
   for (let i = 0; i < layers; i++) {
-    const ty = baseY - 10 - i * (variant === 0 ? 8 : 7);
-    const hw = 12 - i * 2;
+    const ty = baseY - 10 - i * (variant === 0 ? 7.5 : 6.5);
+    const hw = 14 - i * 2;
     const ox = i >= layers - 2 ? sway : 0;
-    for (let dy = 0; dy < 9; dy++) {
+    for (let dy = 0; dy < 10; dy++) {
       const span = Math.max(1, Math.floor((hw * (dy + 1)) / 9));
       for (let dx = -span; dx <= span; dx++) {
-        const edgeJitter = (hash(dx + i * 7, dy * 3) - 0.5) * 0.4;
+        const edgeJitter = (hash(dx + i * 7, dy * 3) - 0.5) * 0.5;
         if (Math.abs(dx) === span && dy % 2 === 0 && edgeJitter < 0) continue;
+        // Scalloped bough droop at bottom row
+        if (dy === 9 && Math.abs(dx) % 3 === 1) continue;
         const left = dx < -1;
         const right = dx > 2;
         const col =
-          snowTop && dy <= 2
+          snowy && (dy <= 2 || (dy === 3 && hash(dx, i * 11) > 0.45))
             ? left
               ? RAMPS.snow[2]
+              : right
+              ? RAMPS.snow[0]
               : RAMPS.snow[1]
             : left
-            ? RAMPS.pine[3]
+            ? dy <= 3
+              ? RAMPS.pine[3]
+              : RAMPS.pine[2]
             : right
-            ? RAMPS.pine[1]
+            ? dy >= 6
+              ? RAMPS.pine[0]
+              : RAMPS.pine[1]
             : RAMPS.pine[2];
         leaf.color(col);
-        leaf.px(cx + dx + ox, ty - 8 + dy);
+        leaf.px(cx + dx + ox, Math.round(ty) - 8 + dy);
       }
     }
   }
   leaf.cleanOrphans();
-  leaf.selOut(RAMPS.pine[0], RAMPS.pine[1]);
-
-  for (let i = 0; i < b.data.length; i += 4) {
-    if (leaf.data[i + 3] > 0) {
-      b.data[i] = leaf.data[i];
-      b.data[i + 1] = leaf.data[i + 1];
-      b.data[i + 2] = leaf.data[i + 2];
-      b.data[i + 3] = leaf.data[i + 3];
-    }
-  }
+  leaf.selOut(RAMPS.pine[0], snowy ? RAMPS.snow[0] : RAMPS.pine[1]);
+  compositeOver(b, leaf);
   return b.toCanvas(cx, baseY);
 }
 
-function drawBamboo(variant: number, frame: number): SpriteCanvas {
-  const b = new PixelBuf(32, 48);
-  const cx = 16;
-  const baseY = 43;
+function drawBamboo(variant: number, frame: number, snowy = false): SpriteCanvas {
+  const b = new PixelBuf(36, 52);
+  const cx = 18;
+  const baseY = 46;
   const sway = [0, 1, 1, 0][frame % 4];
-  b.ditherEllipse(cx + 2, baseY + 1, 8, 3, '#1A1C2C', 80);
+  b.ditherEllipse(cx + 2, baseY + 1, 9, 3.5, '#1A1C2C', 85);
 
-  const stalks = variant === 0 ? [-5, 0, 5] : [-6, -1, 4, 7];
+  const stalks = variant === 0 ? [-6, -1, 5] : [-7, -2, 3, 7];
+  const leafLayer = new PixelBuf(36, 52);
   stalks.forEach((sx, idx) => {
-    const h = 24 + ((idx * 7) % 10);
+    const h = 25 + ((idx * 9) % 12);
     const x = cx + sx;
     for (let y = 0; y < h; y++) {
       const off = y > h * 0.55 ? sway : 0;
-      b.color(y % 6 === 0 ? RAMPS.pine[0] : RAMPS.grass[2]);
+      const isNode = y % 6 === 0 && y > 0;
+      b.color(isNode ? RAMPS.pine[0] : RAMPS.grass[2]);
       b.px(x + off, baseY - y);
-      b.color(y % 6 === 0 ? RAMPS.grass[1] : RAMPS.grass[3]);
+      b.color(isNode ? RAMPS.grass[4] : RAMPS.grass[3]);
       b.px(x + off - 1, baseY - y);
     }
-    // Leaf clusters near top
-    b.clump(x + sway + (idx % 2 === 0 ? -2 : 2), baseY - h, 4.2, 2.5, RAMPS.grass, idx * 9 + 1);
+    // Small sprout beside base
+    if (idx === 0) {
+      b.color(RAMPS.grass[1]);
+      b.rect(x - 3, baseY - 4, 2, 4);
+      b.color(RAMPS.grass[3]);
+      b.px(x - 3, baseY - 5);
+    }
+    // Layered feathery leaf clusters
+    leafLayer.clump(x + sway + (idx % 2 === 0 ? -3 : 3), baseY - h, 4.6, 2.5, RAMPS.grass, idx * 9 + 1);
+    leafLayer.clump(x + (idx % 2 === 0 ? 3 : -2), baseY - Math.round(h * 0.72), 3.6, 2, RAMPS.pine, idx * 13 + 3);
   });
+  if (snowy) applySnowCap(leafLayer, 0.7);
+  leafLayer.cleanOrphans();
+  leafLayer.selOut(RAMPS.pine[0], RAMPS.grass[1]);
+  compositeOver(b, leafLayer);
   return b.toCanvas(cx, baseY);
 }
 
@@ -459,98 +549,169 @@ function drawIsoBox(
 
 function drawBuilding(
   kind: 'shrine' | 'house' | 'kura' | 'watermill',
-  season: Season,
+  snowy: boolean,
   lightsOn: boolean,
   variant: number,
   frame: number
 ): SpriteCanvas {
-  const b = new PixelBuf(76, 76);
+  const b = new PixelBuf(76, 80);
   const cx = 38;
-  const baseY = 62;
-  const roof =
-    season === 'winter'
-      ? RAMPS.snow
-      : kind === 'shrine'
-      ? RAMPS.roof
-      : kind === 'kura'
-      ? RAMPS.roof
-      : RAMPS.roof;
-  const roofMain = season === 'winter' ? RAMPS.snow[2] : kind === 'shrine' ? RAMPS.roof[2] : RAMPS.roof[2];
-  const roofDark = season === 'winter' ? RAMPS.snow[0] : RAMPS.roof[0];
-  const roofMid = season === 'winter' ? RAMPS.snow[1] : RAMPS.roof[1];
+  const baseY = 66;
+  const roof = snowy ? RAMPS.snow : RAMPS.roof;
+  const roofMain = snowy ? RAMPS.snow[2] : RAMPS.roof[2];
+  const roofDark = snowy ? RAMPS.snow[0] : RAMPS.roof[0];
+  const roofMid = snowy ? RAMPS.snow[1] : RAMPS.roof[1];
 
   // Ground shadow toward bottom-right
-  b.ditherEllipse(cx + 8, baseY - 2, 24, 11, '#1A1C2C', 96);
+  b.ditherEllipse(cx + 8, baseY - 2, 25, 11, '#1A1C2C', 98);
 
-  // Stone foundation
-  drawIsoBox(b, cx, baseY, 24, 12, 4, RAMPS.stone[3], RAMPS.stone[2], RAMPS.stone[1]);
+  // Cut-stone masonry foundation with mortar joints & entry step
+  drawIsoBox(b, cx, baseY, 24, 12, 5, RAMPS.stone[3], RAMPS.stone[2], RAMPS.stone[1]);
+  b.color(RAMPS.stone[0]);
+  for (let mx = -20; mx < 0; mx += 6) {
+    const sy = baseY + Math.floor(((mx + 24) * 12) / 24);
+    b.rect(cx + mx, sy - 4, 1, 4);
+  }
+  for (let mx = 4; mx < 22; mx += 6) {
+    const sy = baseY + 12 - Math.floor((mx * 12) / 24);
+    b.rect(cx + mx, sy - 4, 1, 4);
+  }
+  // Stone entry step on left face
+  drawIsoBox(b, cx - 10, baseY + 7, 5, 2, 2, RAMPS.stone[3], RAMPS.stone[2], RAMPS.stone[1]);
 
   // Walls
   const wallTop = RAMPS.plaster[2];
-  const wallL = kind === 'shrine' ? RAMPS.lacquer[2] : kind === 'kura' ? RAMPS.plaster[2] : RAMPS.plaster[2];
+  const wallL = kind === 'shrine' ? RAMPS.lacquer[2] : RAMPS.plaster[2];
   const wallR = kind === 'shrine' ? RAMPS.lacquer[1] : kind === 'kura' ? RAMPS.plaster[0] : RAMPS.plaster[1];
-  const wallH = kind === 'kura' ? 20 : 16;
-  drawIsoBox(b, cx, baseY - 4, 20, 10, wallH, wallTop, wallL, wallR);
+  const wallH = kind === 'kura' ? 21 : 17;
+  drawIsoBox(b, cx, baseY - 5, 20, 10, wallH, wallTop, wallL, wallR);
+
+  // Kura namako-kabe diamond wainscoting on lower half of plaster wall
+  if (kind === 'kura') {
+    b.color(RAMPS.roof[0]);
+    for (let x = -19; x < 0; x++) {
+      const yBot = baseY - 5 + Math.floor(((x + 20) * 10) / 20);
+      for (let h = 0; h < 7; h++) {
+        b.color((x + h) % 4 === 0 || (x - h) % 4 === 0 ? RAMPS.plaster[2] : RAMPS.roof[0]);
+        b.px(cx + x, yBot - h);
+      }
+    }
+    for (let x = 0; x <= 19; x++) {
+      const yBot = baseY - 5 + 10 - Math.floor((x * 10) / 20);
+      for (let h = 0; h < 7; h++) {
+        b.color((x + h) % 4 === 0 || (x - h) % 4 === 0 ? RAMPS.plaster[1] : RAMPS.roof[0]);
+        b.px(cx + x, yBot - h);
+      }
+    }
+  }
+
+  // Timber siding planks on watermill
+  if (kind === 'watermill') {
+    b.color(RAMPS.wood[1]);
+    for (let x = -19; x < 0; x += 2) {
+      const yBot = baseY - 5 + Math.floor(((x + 20) * 10) / 20);
+      b.rect(cx + x, yBot - 6, 1, 6);
+    }
+    b.color(RAMPS.wood[0]);
+    for (let x = 1; x < 20; x += 2) {
+      const yBot = baseY - 5 + 10 - Math.floor((x * 10) / 20);
+      b.rect(cx + x, yBot - 6, 1, 6);
+    }
+    // Wet green moss below waterwheel side
+    b.color(RAMPS.grass[0]);
+    b.rect(cx + 15, baseY - 6, 4, 3);
+    b.color(RAMPS.grass[1]);
+    b.px(cx + 16, baseY - 5);
+  }
 
   // Timber frame beams aligned cleanly to the isometric wall corners & midpoints
   b.color(kind === 'shrine' ? RAMPS.lacquer[0] : RAMPS.wood[1]);
   for (const bx of [-20, -10, 0, 10, 19]) {
     const yBot = bx <= 0
-      ? baseY - 4 + Math.floor(((bx + 20) * 10) / 20)
-      : baseY - 4 + 10 - Math.floor((bx * 10) / 20);
+      ? baseY - 5 + Math.floor(((bx + 20) * 10) / 20)
+      : baseY - 5 + 10 - Math.floor((bx * 10) / 20);
     b.rect(cx + bx, yBot - wallH, 1, wallH + 1);
   }
-  // Horizontal wall plate under eaves
-  b.line(cx - 20, baseY - 4 - wallH, cx, baseY - 4 - wallH + 10);
-  b.line(cx, baseY - 4 - wallH + 10, cx + 20, baseY - 4 - wallH);
+  b.line(cx - 20, baseY - 5 - wallH, cx, baseY - 5 - wallH + 10);
+  b.line(cx, baseY - 5 - wallH + 10, cx + 20, baseY - 5 - wallH);
 
-  // Door & glowing lattice windows aligned flush to the wall planes
+  // Slanted 2:1 doorway & glowing shoji lattice windows
   const winCol = lightsOn ? RAMPS.paper[2] : RAMPS.wood[0];
   const winGlow = lightsOn ? RAMPS.paper[0] : RAMPS.wood[1];
-  // Left face doorway (slanted 2:1)
   for (let dx = 0; dx < 7; dx++) {
     const drop = Math.floor(dx / 2);
     b.color(dx === 0 || dx === 6 ? RAMPS.wood[0] : lightsOn ? winGlow : RAMPS.wood[0]);
-    b.rect(cx - 13 + dx, baseY - 11 + drop, 1, 9);
+    b.rect(cx - 13 + dx, baseY - 12 + drop, 1, 9);
     if (dx >= 1 && dx <= 5) {
-      b.color(winCol);
-      b.rect(cx - 13 + dx, baseY - 10 + drop, 1, 7);
+      b.color(dx === 3 && kind === 'house' ? RAMPS.wood[1] : winCol);
+      b.rect(cx - 13 + dx, baseY - 11 + drop, 1, 7);
     }
   }
-  // Right face shoji window (slanted 2:1)
+  // Shrine offering box & hanging bell rope
+  if (kind === 'shrine') {
+    b.color(RAMPS.wood[2]);
+    b.rect(cx - 14, baseY - 3, 7, 3);
+    b.color(RAMPS.wood[0]);
+    b.line(cx - 13, baseY - 2, cx - 8, baseY - 2);
+    b.color(RAMPS.paper[1]);
+    b.px(cx - 10, baseY - 13);
+    b.px(cx - 10, baseY - 12);
+    b.color(RAMPS.plaster[2]);
+    b.line(cx - 10, baseY - 11, cx - 10, baseY - 5);
+  }
+  // Right face shoji lattice window
   if (kind !== 'kura' || variant === 0) {
     for (let dx = 0; dx < 8; dx++) {
       const rise = Math.floor(dx / 2);
       b.color(dx === 0 || dx === 7 ? RAMPS.wood[1] : winGlow);
-      b.rect(cx + 6 + dx, baseY - 9 - rise, 1, 6);
+      b.rect(cx + 6 + dx, baseY - 10 - rise, 1, 6);
       if (dx >= 1 && dx <= 6) {
         b.color(dx === 3 || dx === 4 ? RAMPS.wood[1] : winCol);
-        b.rect(cx + 6 + dx, baseY - 8 - rise, 1, 4);
+        b.rect(cx + 6 + dx, baseY - 9 - rise, 1, 4);
       }
     }
   }
 
-  // Curved Japanese tiled hip-and-gable roof with clean sel-out & eave shadow
-  const eaveY = baseY - 4 - wallH;
-  const roofLayer = new PixelBuf(76, 76);
+  // Tea house stone chimney on right roof shoulder
+  if (kind === 'house') {
+    b.color(RAMPS.stone[1]);
+    b.rect(cx + 12, baseY - 40, 5, 11);
+    b.color(RAMPS.stone[2]);
+    b.rect(cx + 12, baseY - 40, 2, 11);
+    b.color(RAMPS.stone[3]);
+    b.rect(cx + 11, baseY - 41, 7, 2);
+    if (snowy) {
+      b.color(RAMPS.snow[2]);
+      b.rect(cx + 11, baseY - 42, 6, 1);
+    }
+  }
+
+  // Curved Japanese tiled hip-and-gable roof with kawara tile ribs & ridge caps
+  const eaveY = baseY - 5 - wallH;
+  const roofLayer = new PixelBuf(76, 80);
   for (let row = 0; row < 16; row++) {
     const t = row / 15;
-    const hw = Math.round(28 * (1 - t * 0.72));
+    const hw = Math.round(29 * (1 - t * 0.72));
     const curveLift = Math.round(Math.pow(1 - t, 2) * 3);
     const ry = eaveY + 1 - row;
     for (let x = -hw; x <= hw; x++) {
       const isLeft = x < 0;
       const absX = Math.abs(x);
       const flare = absX > hw - 5 ? Math.floor((absX - (hw - 5)) / 2) : 0;
-      const tileEdge = (x + row * 2) % 4 === 0;
+      const rib = (x + row * 2) % 4 === 0;
+      const course = row % 4 === 0;
       const col =
         row === 15
-          ? season === 'winter'
+          ? snowy
             ? RAMPS.snow[2]
             : kind === 'shrine'
             ? RAMPS.paper[1]
             : RAMPS.roof[3]
-          : tileEdge
+          : course && !snowy
+          ? isLeft
+            ? roofMid
+            : roofDark
+          : rib
           ? isLeft
             ? roofMid
             : roofDark
@@ -561,254 +722,386 @@ function drawBuilding(
       roofLayer.px(cx + x, ry - flare + curveLift - (row > 11 ? 1 : 0));
     }
   }
+  // White plaster ridge end-caps (onigawara)
+  if (!snowy) {
+    roofLayer.color(RAMPS.plaster[2]);
+    roofLayer.px(cx - 8, eaveY - 15);
+    roofLayer.px(cx + 8, eaveY - 15);
+  }
+  // Eave snow icicles when snowy
+  if (snowy) {
+    roofLayer.color(RAMPS.water[4]);
+    for (const ix of [-22, -14, -4, 6, 15, 22]) {
+      roofLayer.rect(cx + ix, eaveY + 3, 1, ix % 2 === 0 ? 3 : 2);
+    }
+  }
   roofLayer.cleanOrphans();
-  roofLayer.selOut(roofDark, season === 'winter' ? RAMPS.snow[1] : roof[roof.length - 1]);
+  roofLayer.selOut(roofDark, snowy ? RAMPS.snow[1] : roof[roof.length - 1]);
 
   // Eave shadow cast onto upper wall
-  b.color('#1A1C2C', 110);
+  b.color('#1A1C2C', 115);
   for (let x = -20; x <= 20; x++) {
     const yOff = x <= 0 ? Math.floor(((x + 20) * 10) / 20) : 10 - Math.floor((x * 10) / 20);
     b.px(cx + x, eaveY + yOff + 1);
   }
 
-  // Composite roof over walls
-  for (let i = 0; i < b.data.length; i += 4) {
-    if (roofLayer.data[i + 3] > 0) {
-      b.data[i] = roofLayer.data[i];
-      b.data[i + 1] = roofLayer.data[i + 1];
-      b.data[i + 2] = roofLayer.data[i + 2];
-      b.data[i + 3] = roofLayer.data[i + 3];
-    }
-  }
+  compositeOver(b, roofLayer);
 
-  // Shrine gold crest ornament
+  // Shrine gold chigi finials & katsuogi ridge logs
   if (kind === 'shrine') {
     b.color(RAMPS.paper[1]);
-    b.rect(cx - 2, eaveY - 19, 4, 3);
+    b.line(cx - 6, eaveY - 22, cx - 2, eaveY - 17);
+    b.line(cx + 6, eaveY - 22, cx + 2, eaveY - 17);
+    b.rect(cx - 3, eaveY - 18, 6, 2);
     b.color(RAMPS.lacquer[2]);
-    b.line(cx - 6, eaveY - 17, cx + 6, eaveY - 17);
+    b.line(cx - 6, eaveY - 16, cx + 6, eaveY - 16);
   }
 
-  // Turning 8-frame watermill wheel tucked neatly alongside right wall below eave
-  if (kind === 'watermill') {
-    const wx = cx + 23;
-    const wy = baseY - 7;
-    const r = 8;
+  // Hanging eave paper lantern on tea house & shrine
+  if (kind === 'house' || kind === 'shrine') {
     b.color(RAMPS.wood[0]);
-    for (let a = 0; a < 20; a++) {
-      const ang = (a / 20) * Math.PI * 2;
-      b.px(wx + Math.round(Math.cos(ang) * r), wy + Math.round(Math.sin(ang) * r));
-    }
-    const rot = (frame / 8) * Math.PI * 2;
+    b.px(cx - 19, eaveY + 2);
+    b.color(lightsOn ? RAMPS.paper[2] : RAMPS.lacquer[2]);
+    b.rect(cx - 20, eaveY + 3, 3, 4);
+    b.color(RAMPS.wood[0]);
+    b.px(cx - 19, eaveY + 7);
+  }
+
+  // Turning 8-frame watermill wheel dipped directly into the adjacent stream ([tx+1, ty])!
+  if (kind === 'watermill') {
+    // Center of wheel sits just outside the front-right wall (+tx side), low enough to dip into water
+    const wx = cx + 19;
+    const wy = baseY - 2;
+    const r = 9;
+    // Wooden horizontal axle connecting right wall -> wheel hub
+    b.color(RAMPS.wood[0]);
+    b.rect(cx + 12, wy - 1, 7, 3);
     b.color(RAMPS.wood[2]);
-    for (let k = 0; k < 4; k++) {
-      const ang = rot + (k * Math.PI) / 2;
-      b.line(
-        wx,
-        wy,
-        wx + Math.round(Math.cos(ang) * r),
-        wy + Math.round(Math.sin(ang) * r)
-      );
-      b.color(RAMPS.water[4]);
-      b.px(wx + Math.round(Math.cos(ang) * (r + 1)), wy + Math.round(Math.sin(ang) * (r + 1)));
-      b.color(RAMPS.wood[2]);
+    b.rect(cx + 12, wy - 1, 7, 1);
+
+    // Wheel rim (isometric foreshortened oval aligned vertically parallel to the right wall / stream!)
+    const rx = 5;
+    const ry = r;
+    const rot = (frame / 8) * Math.PI * 2;
+    // Back/far spokes
+    b.color(RAMPS.wood[1]);
+    for (let k = 0; k < 6; k++) {
+      const ang = rot + (k * Math.PI * 2) / 6;
+      b.line(wx, wy, wx + Math.round(Math.cos(ang) * rx), wy + Math.round(Math.sin(ang) * ry));
     }
+    // Outer double rim
+    b.color(RAMPS.wood[0]);
+    for (let a = 0; a < 28; a++) {
+      const ang = (a / 28) * Math.PI * 2;
+      b.px(wx + Math.round(Math.cos(ang) * rx), wy + Math.round(Math.sin(ang) * ry));
+      b.px(wx + Math.round(Math.cos(ang) * (rx - 1)), wy + Math.round(Math.sin(ang) * (ry - 1)));
+    }
+    // Wooden paddles dipped into stream with white spray drops
+    for (let k = 0; k < 6; k++) {
+      const ang = rot + (k * Math.PI * 2) / 6;
+      const px = wx + Math.round(Math.cos(ang) * rx);
+      const py = wy + Math.round(Math.sin(ang) * ry);
+      b.color(RAMPS.wood[3]);
+      b.rect(px - 1, py, 2, 1);
+      if (Math.sin(ang) > -0.25 && Math.cos(ang) > -0.2) {
+        b.color(RAMPS.water[4]);
+        b.px(px + 1, py + 1);
+      }
+    }
+    // Hub cap
+    b.color(RAMPS.wood[3]);
+    b.rect(wx - 1, wy - 1, 3, 3);
+    // Turbulent 2:1 isometric whitewater splash aligned with the flowing stream
+    const splash = frame % 2;
+    b.color(RAMPS.water[2]);
+    b.line(wx - 5, wy + ry + 1, wx + 4, wy + ry - 3);
+    b.line(wx - 4, wy + ry + 2, wx + 5, wy + ry - 2);
+    b.color(RAMPS.water[4]);
+    b.line(wx - 3 + splash, wy + ry + 1, wx + 3 + splash, wy + ry - 2);
+    b.px(wx + 4, wy + ry - 3 + splash);
+    b.px(wx - 4, wy + ry + splash);
   }
 
   return b.toCanvas(cx, baseY);
 }
 
-function drawTorii(): SpriteCanvas {
-  const b = new PixelBuf(56, 54);
+function drawTorii(snowy = false): SpriteCanvas {
+  const b = new PixelBuf(56, 56);
   const cx = 28;
-  const baseY = 48;
-  b.ditherEllipse(cx + 3, baseY + 1, 16, 6, '#1A1C2C', 92);
+  const baseY = 50;
+  b.ditherEllipse(cx + 3, baseY + 1, 17, 6, '#1A1C2C', 94);
 
-  // Stone bases
-  b.color(RAMPS.stone[1]);
-  b.rect(cx - 13, baseY - 5, 5, 5);
-  b.rect(cx + 8, baseY - 5, 5, 5);
-  // Vermilion pillars
+  // Sculpted stone bases
+  b.color(RAMPS.stone[0]);
+  b.rect(cx - 14, baseY - 6, 7, 6);
+  b.rect(cx + 7, baseY - 6, 7, 6);
+  b.color(RAMPS.stone[2]);
+  b.rect(cx - 13, baseY - 6, 4, 5);
+  b.rect(cx + 8, baseY - 6, 4, 5);
+  // Vermilion pillars with highlight & shadow sides
+  for (const px of [cx - 12, cx + 8]) {
+    b.color(RAMPS.lacquer[2]);
+    b.rect(px, baseY - 35, 4, 30);
+    b.color(RAMPS.lacquer[1]);
+    b.rect(px + 2, baseY - 35, 1, 30);
+    b.color(RAMPS.lacquer[0]);
+    b.rect(px + 3, baseY - 35, 1, 30);
+  }
+  // Lower beam (nuki) with wooden wedges
   b.color(RAMPS.lacquer[2]);
-  b.rect(cx - 12, baseY - 34, 4, 30);
-  b.rect(cx + 8, baseY - 34, 4, 30);
+  b.rect(cx - 18, baseY - 28, 36, 3);
   b.color(RAMPS.lacquer[0]);
-  b.rect(cx - 9, baseY - 34, 1, 30);
-  b.rect(cx + 11, baseY - 34, 1, 30);
-  // Lower beam (nuki)
-  b.color(RAMPS.lacquer[2]);
-  b.rect(cx - 17, baseY - 27, 34, 3);
-  b.color(RAMPS.lacquer[0]);
-  b.rect(cx - 17, baseY - 24, 34, 1);
-  // Top curved lintel (kasagi)
-  b.color(RAMPS.roof[0]);
-  b.rect(cx - 21, baseY - 37, 42, 3);
-  b.px(cx - 22, baseY - 38);
-  b.px(cx + 21, baseY - 38);
-  b.color(RAMPS.lacquer[2]);
-  b.rect(cx - 19, baseY - 34, 38, 3);
-  // Center nameplate
+  b.rect(cx - 18, baseY - 25, 36, 1);
   b.color(RAMPS.wood[0]);
-  b.rect(cx - 3, baseY - 32, 6, 7);
+  b.rect(cx - 13, baseY - 29, 6, 1);
+  b.rect(cx + 7, baseY - 29, 6, 1);
+  // Twisted shimenawa straw rope + zig-zag white shide streamers
+  b.color(RAMPS.paper[0]);
+  b.line(cx - 8, baseY - 25, cx, baseY - 23);
+  b.line(cx, baseY - 23, cx + 8, baseY - 25);
+  b.color(RAMPS.plaster[2]);
+  for (const sx of [-6, -2, 2, 6]) {
+    b.px(cx + sx, baseY - 23);
+    b.px(cx + sx + (sx < 0 ? -1 : 1), baseY - 22);
+    b.px(cx + sx, baseY - 21);
+  }
+  // Double-layered curved lintel (kasagi + shimaki)
+  b.color(snowy ? RAMPS.snow[2] : RAMPS.roof[0]);
+  b.rect(cx - 22, baseY - 39, 44, 3);
+  b.px(cx - 23, baseY - 40);
+  b.px(cx + 22, baseY - 40);
+  b.px(cx - 24, baseY - 41);
+  b.px(cx + 23, baseY - 41);
+  b.color(RAMPS.lacquer[2]);
+  b.rect(cx - 20, baseY - 36, 40, 3);
+  // Gold-framed gakuzuka center plaque
   b.color(RAMPS.paper[1]);
-  b.px(cx, baseY - 30);
-  b.px(cx, baseY - 28);
+  b.rect(cx - 4, baseY - 34, 8, 8);
+  b.color(RAMPS.wood[0]);
+  b.rect(cx - 3, baseY - 33, 6, 6);
+  b.color(RAMPS.paper[1]);
+  b.px(cx, baseY - 32);
+  b.rect(cx - 1, baseY - 30, 3, 1);
+  b.px(cx, baseY - 29);
   return b.toCanvas(cx, baseY);
 }
 
-function drawRock(variant: number): SpriteCanvas {
-  const b = new PixelBuf(28, 22);
-  const cx = 14;
-  const baseY = 18;
-  b.ditherEllipse(cx + 2, baseY + 1, 7, 3, '#1A1C2C', 90);
-  const layer = new PixelBuf(28, 22);
-  layer.clump(cx, baseY - 4, 6 + (variant % 2), 4.5, RAMPS.stone, variant * 13);
-  if (variant === 2) layer.clump(cx + 5, baseY - 3, 4, 3, RAMPS.stone, 31);
+function drawRock(variant: number, snowy = false): SpriteCanvas {
+  const b = new PixelBuf(30, 24);
+  const cx = 15;
+  const baseY = 19;
+  b.ditherEllipse(cx + 2, baseY + 1, 8, 3.5, '#1A1C2C', 92);
+  const layer = new PixelBuf(30, 24);
+  layer.clump(cx, baseY - 4, 6.5 + (variant % 2), 4.8, RAMPS.stone, variant * 13);
+  layer.clump(cx - 5, baseY - 2, 3.2, 2.5, RAMPS.stone, variant * 13 + 7);
+  if (variant === 2) layer.clump(cx + 5, baseY - 3, 4.2, 3.2, RAMPS.stone, 31);
+  if (snowy) {
+    applySnowCap(layer, 0.78);
+  } else {
+    // Moss cap on top-left shoulder
+    layer.color(RAMPS.grass[2]);
+    layer.px(cx - 3, baseY - 7);
+    layer.px(cx - 2, baseY - 7);
+    layer.px(cx - 4, baseY - 6);
+  }
   layer.cleanOrphans();
   layer.selOut(RAMPS.stone[0], RAMPS.stone[1]);
-  for (let i = 0; i < b.data.length; i += 4) {
-    if (layer.data[i + 3] > 0) {
-      b.data[i] = layer.data[i];
-      b.data[i + 1] = layer.data[i + 1];
-      b.data[i + 2] = layer.data[i + 2];
-      b.data[i + 3] = layer.data[i + 3];
-    }
-  }
+  compositeOver(b, layer);
+  // Neighboring tiny pebbles
+  b.color(RAMPS.stone[2]);
+  b.px(cx + 8, baseY + 1);
+  b.px(cx - 8, baseY);
   return b.toCanvas(cx, baseY);
 }
 
-function drawBush(season: Season, variant: number): SpriteCanvas {
-  const b = new PixelBuf(26, 22);
-  const cx = 13;
-  const baseY = 18;
-  b.ditherEllipse(cx + 2, baseY + 1, 7, 3, '#1A1C2C', 80);
+function drawBush(season: Season, variant: number, snowy = false): SpriteCanvas {
+  const b = new PixelBuf(28, 24);
+  const cx = 14;
+  const baseY = 19;
+  b.ditherEllipse(cx + 2, baseY + 1, 7.5, 3, '#1A1C2C', 82);
   const ramp =
     season === 'autumn'
       ? RAMPS.maple
       : season === 'winter'
-      ? RAMPS.snow
+      ? RAMPS.pine
       : RAMPS.pine;
-  const layer = new PixelBuf(26, 22);
-  layer.clump(cx - 2, baseY - 4, 5.5, 4, ramp, variant * 7);
-  layer.clump(cx + 3, baseY - 3, 4.5, 3.5, ramp, variant * 7 + 3);
-  if (season === 'spring' && variant === 1) {
-    layer.color(RAMPS.sakura[3]);
-    layer.px(cx - 3, baseY - 5);
-    layer.px(cx + 2, baseY - 4);
+  const layer = new PixelBuf(28, 24);
+  layer.clump(cx - 2, baseY - 4, 6, 4.2, ramp, variant * 7);
+  layer.clump(cx + 3, baseY - 3, 4.8, 3.6, ramp, variant * 7 + 3);
+  if (snowy) {
+    applySnowCap(layer, 0.85);
+  } else if (season === 'spring' && variant === 1) {
+    for (const [bx, by] of [[-4, -6], [-1, -5], [2, -4], [4, -5], [-3, -3]]) {
+      layer.color(RAMPS.sakura[3]);
+      layer.px(cx + bx, baseY + by);
+    }
+  } else if (season === 'summer') {
+    layer.color(RAMPS.lacquer[2]);
+    layer.px(cx - 2, baseY - 5);
+    layer.px(cx + 3, baseY - 4);
   }
   layer.cleanOrphans();
-  layer.selOut(ramp[0], ramp[1]);
-  for (let i = 0; i < b.data.length; i += 4) {
-    if (layer.data[i + 3] > 0) {
-      b.data[i] = layer.data[i];
-      b.data[i + 1] = layer.data[i + 1];
-      b.data[i + 2] = layer.data[i + 2];
-      b.data[i + 3] = layer.data[i + 3];
+  layer.selOut(ramp[0], snowy ? RAMPS.snow[0] : ramp[1]);
+  compositeOver(b, layer);
+  return b.toCanvas(cx, baseY);
+}
+
+function drawFlowers(variant: number, snowy = false): SpriteCanvas {
+  const b = new PixelBuf(26, 18);
+  const cx = 13;
+  const baseY = 14;
+  const c1 = snowy ? RAMPS.snow[2] : variant === 0 ? RAMPS.sakura[3] : RAMPS.paper[1];
+  const c2 = snowy ? RAMPS.snow[1] : variant === 0 ? RAMPS.sakura[4] : RAMPS.lacquer[2];
+  for (const [fx, fy] of [
+    [-5, -2], [-2, -5], [1, -3], [5, -1], [-1, 0], [3, -5], [-4, 1],
+  ]) {
+    b.color(RAMPS.grass[1]);
+    b.px(cx + fx - 1, baseY + fy + 1);
+    b.color(RAMPS.grass[2]);
+    b.px(cx + fx, baseY + fy + 1);
+    b.color(Math.abs(fx) % 2 === 0 ? c1 : c2);
+    b.px(cx + fx, baseY + fy);
+    if (!snowy && fx % 3 === 0) {
+      b.color(RAMPS.paper[2]);
+      b.px(cx + fx, baseY + fy - 1);
     }
   }
   return b.toCanvas(cx, baseY);
 }
 
-function drawFlowers(season: Season, variant: number): SpriteCanvas {
-  const b = new PixelBuf(24, 16);
+function drawStoneLantern(lightsOn: boolean, snowy = false): SpriteCanvas {
+  const b = new PixelBuf(24, 32);
   const cx = 12;
-  const baseY = 13;
-  const c1 = season === 'winter' ? RAMPS.snow[2] : variant === 0 ? RAMPS.sakura[3] : RAMPS.paper[1];
-  const c2 = season === 'winter' ? RAMPS.snow[1] : RAMPS.lacquer[2];
-  for (const [fx, fy] of [
-    [-4, -2],
-    [0, -4],
-    [4, -1],
-    [-1, 0],
-    [3, -4],
-  ]) {
+  const baseY = 27;
+  b.ditherEllipse(cx + 2, baseY + 1, 5.5, 2.5, '#1A1C2C', 92);
+  b.color(RAMPS.stone[0]);
+  b.rect(cx - 4, baseY - 3, 8, 3);
+  b.color(RAMPS.stone[2]);
+  b.rect(cx - 3, baseY - 3, 5, 2);
+  b.color(RAMPS.stone[1]);
+  b.rect(cx - 1, baseY - 12, 3, 9);
+  b.color(RAMPS.stone[2]);
+  b.rect(cx - 1, baseY - 12, 1, 9);
+  b.color(RAMPS.stone[3]);
+  b.rect(cx - 4, baseY - 13, 8, 2);
+  // Carved fire-box
+  b.color(RAMPS.stone[0]);
+  b.rect(cx - 3, baseY - 17, 6, 4);
+  b.color(lightsOn ? RAMPS.paper[2] : RAMPS.stone[1]);
+  b.rect(cx - 2, baseY - 16, 4, 3);
+  // Mossy capstone & lotus finial
+  b.color(snowy ? RAMPS.snow[2] : RAMPS.stone[2]);
+  b.rect(cx - 5, baseY - 19, 10, 2);
+  b.rect(cx - 3, baseY - 21, 6, 2);
+  b.color(snowy ? RAMPS.snow[2] : RAMPS.stone[3]);
+  b.px(cx, baseY - 22);
+  if (!snowy) {
     b.color(RAMPS.grass[2]);
-    b.px(cx + fx, baseY + fy + 1);
-    b.color(Math.abs(fx) % 2 === 0 ? c1 : c2);
-    b.px(cx + fx, baseY + fy);
+    b.px(cx - 4, baseY - 19);
   }
   return b.toCanvas(cx, baseY);
 }
 
-function drawStoneLantern(lightsOn: boolean): SpriteCanvas {
+function drawPaperLantern(lightsOn: boolean): SpriteCanvas {
   const b = new PixelBuf(22, 30);
   const cx = 11;
   const baseY = 26;
-  b.ditherEllipse(cx + 2, baseY + 1, 5, 2.5, '#1A1C2C', 90);
+  b.ditherEllipse(cx + 1, baseY + 1, 4, 2, '#1A1C2C', 80);
   b.color(RAMPS.stone[1]);
-  b.rect(cx - 3, baseY - 3, 6, 3);
-  b.color(RAMPS.stone[2]);
-  b.rect(cx - 1, baseY - 11, 3, 8);
-  b.color(RAMPS.stone[3]);
-  b.rect(cx - 4, baseY - 12, 8, 2);
-  // Light box
-  b.color(lightsOn ? RAMPS.paper[2] : RAMPS.stone[0]);
-  b.rect(cx - 2, baseY - 16, 5, 4);
-  // Hat
-  b.color(RAMPS.stone[2]);
-  b.rect(cx - 5, baseY - 18, 10, 2);
-  b.rect(cx - 3, baseY - 20, 6, 2);
-  b.px(cx, baseY - 21);
-  return b.toCanvas(cx, baseY);
-}
-
-function drawPaperLantern(lightsOn: boolean): SpriteCanvas {
-  const b = new PixelBuf(20, 28);
-  const cx = 10;
-  const baseY = 25;
+  b.rect(cx - 2, baseY - 2, 4, 2);
   b.color(RAMPS.wood[1]);
-  b.rect(cx - 1, baseY - 18, 2, 18);
-  b.rect(cx - 1, baseY - 18, 6, 1);
+  b.rect(cx - 1, baseY - 20, 2, 18);
+  b.rect(cx - 1, baseY - 20, 7, 1);
+  // Ribbed lantern body + tassel
   b.color(lightsOn ? RAMPS.paper[2] : RAMPS.lacquer[2]);
-  b.rect(cx + 3, baseY - 15, 5, 6);
+  b.rect(cx + 3, baseY - 16, 5, 7);
+  b.color(lightsOn ? RAMPS.paper[0] : RAMPS.lacquer[0]);
+  b.line(cx + 3, baseY - 14, cx + 7, baseY - 14);
+  b.line(cx + 3, baseY - 12, cx + 7, baseY - 12);
   b.color(RAMPS.wood[0]);
-  b.rect(cx + 4, baseY - 16, 3, 1);
+  b.rect(cx + 4, baseY - 17, 3, 1);
   b.rect(cx + 4, baseY - 9, 3, 1);
+  b.color(RAMPS.lacquer[1]);
+  b.rect(cx + 5, baseY - 8, 1, 2);
   return b.toCanvas(cx, baseY);
 }
 
-function drawBench(): SpriteCanvas {
-  const b = new PixelBuf(28, 22);
-  const cx = 14;
-  const baseY = 17;
-  b.ditherEllipse(cx + 1, baseY + 1, 9, 3, '#1A1C2C', 85);
+function drawBench(snowy = false): SpriteCanvas {
+  const b = new PixelBuf(30, 24);
+  const cx = 15;
+  const baseY = 18;
+  b.ditherEllipse(cx + 1, baseY + 1, 10, 3, '#1A1C2C', 86);
+  // Legs + crossbar
   b.color(RAMPS.wood[0]);
-  b.rect(cx - 7, baseY - 4, 2, 4);
-  b.rect(cx + 5, baseY - 4, 2, 4);
-  b.color(RAMPS.wood[2]);
-  b.rect(cx - 9, baseY - 6, 18, 3);
-  b.color(RAMPS.wood[3]);
-  b.rect(cx - 9, baseY - 6, 18, 1);
+  b.rect(cx - 8, baseY - 5, 2, 5);
+  b.rect(cx + 6, baseY - 5, 2, 5);
+  b.rect(cx - 7, baseY - 3, 14, 1);
+  // Slatted seat
+  b.color(snowy ? RAMPS.snow[2] : RAMPS.wood[2]);
+  b.rect(cx - 10, baseY - 7, 20, 3);
+  b.color(snowy ? RAMPS.snow[1] : RAMPS.wood[3]);
+  b.rect(cx - 10, baseY - 7, 20, 1);
+  // Red tea cloth cushion + tiny cup
+  if (!snowy) {
+    b.color(RAMPS.lacquer[2]);
+    b.rect(cx - 7, baseY - 8, 8, 2);
+    b.color(RAMPS.plaster[2]);
+    b.rect(cx + 4, baseY - 9, 2, 2);
+  }
   return b.toCanvas(cx, baseY);
 }
 
-function drawWell(): SpriteCanvas {
-  const b = new PixelBuf(28, 30);
-  const cx = 14;
-  const baseY = 26;
-  b.ditherEllipse(cx + 2, baseY + 1, 9, 4, '#1A1C2C', 92);
-  drawIsoBox(b, cx, baseY, 8, 4, 7, RAMPS.water[1], RAMPS.stone[2], RAMPS.stone[1]);
+function drawWell(snowy = false): SpriteCanvas {
+  const b = new PixelBuf(30, 32);
+  const cx = 15;
+  const baseY = 27;
+  b.ditherEllipse(cx + 2, baseY + 1, 10, 4, '#1A1C2C', 92);
+  drawIsoBox(b, cx, baseY, 9, 4, 8, RAMPS.water[0], RAMPS.stone[2], RAMPS.stone[1]);
+  b.color(RAMPS.water[3]);
+  b.px(cx - 2, baseY - 9);
+  b.px(cx + 1, baseY - 8);
+  // Posts + crank roller + rope & bucket
   b.color(RAMPS.wood[1]);
-  b.rect(cx - 7, baseY - 20, 2, 13);
-  b.rect(cx + 5, baseY - 20, 2, 13);
-  b.color(RAMPS.roof[2]);
-  b.rect(cx - 10, baseY - 22, 20, 3);
-  b.color(RAMPS.roof[3]);
-  b.rect(cx - 8, baseY - 24, 16, 2);
+  b.rect(cx - 8, baseY - 22, 2, 14);
+  b.rect(cx + 6, baseY - 22, 2, 14);
+  b.color(RAMPS.wood[2]);
+  b.rect(cx - 6, baseY - 17, 12, 2);
+  b.color(RAMPS.plaster[2]);
+  b.rect(cx, baseY - 15, 1, 5);
+  b.color(RAMPS.wood[0]);
+  b.rect(cx - 1, baseY - 11, 3, 2);
+  // Gabled tiled roof
+  b.color(snowy ? RAMPS.snow[2] : RAMPS.roof[2]);
+  b.rect(cx - 11, baseY - 23, 22, 3);
+  b.color(snowy ? RAMPS.snow[1] : RAMPS.roof[3]);
+  b.rect(cx - 9, baseY - 25, 18, 2);
+  b.rect(cx - 6, baseY - 27, 12, 2);
   return b.toCanvas(cx, baseY);
 }
 
-function drawFence(): SpriteCanvas {
-  const b = new PixelBuf(28, 20);
-  const cx = 14;
-  const baseY = 16;
+function drawFence(snowy = false): SpriteCanvas {
+  const b = new PixelBuf(30, 22);
+  const cx = 15;
+  const baseY = 17;
+  b.color(RAMPS.stone[1]);
+  b.rect(cx - 10, baseY - 1, 3, 2);
+  b.rect(cx + 8, baseY + 2, 3, 2);
   b.color(RAMPS.wood[1]);
-  b.rect(cx - 10, baseY - 10, 2, 10);
-  b.rect(cx, baseY - 6, 2, 6);
-  b.rect(cx + 9, baseY - 2, 2, 6);
+  b.rect(cx - 10, baseY - 11, 2, 10);
+  b.rect(cx, baseY - 7, 2, 8);
+  b.rect(cx + 9, baseY - 3, 2, 6);
   b.color(RAMPS.wood[2]);
-  b.line(cx - 9, baseY - 8, cx + 10, baseY);
-  b.line(cx - 9, baseY - 4, cx + 10, baseY + 3);
+  b.line(cx - 9, baseY - 9, cx + 10, baseY - 1);
+  b.line(cx - 9, baseY - 5, cx + 10, baseY + 3);
+  // Rope lashings
+  b.color(RAMPS.wood[0]);
+  b.px(cx - 9, baseY - 9);
+  b.px(cx, baseY - 5);
+  b.px(cx + 9, baseY - 1);
+  if (snowy) {
+    b.color(RAMPS.snow[2]);
+    b.line(cx - 10, baseY - 12, cx + 10, baseY - 2);
+  }
   return b.toCanvas(cx, baseY);
 }
 
@@ -817,67 +1110,151 @@ function drawBanner(variant: number, frame: number): SpriteCanvas {
   const cx = 12;
   const baseY = 34;
   const wave = [0, 1, 2, 1][frame % 4];
+  b.ditherEllipse(cx + 2, baseY + 1, 4, 2, '#1A1C2C', 80);
+  b.color(RAMPS.stone[1]);
+  b.rect(cx - 2, baseY - 2, 4, 2);
   b.color(RAMPS.wood[1]);
-  b.rect(cx - 1, baseY - 28, 2, 28);
+  b.rect(cx - 1, baseY - 28, 2, 26);
   b.rect(cx - 1, baseY - 28, 7, 1);
-  b.color(variant === 0 ? RAMPS.lacquer[2] : RAMPS.water[2]);
-  for (let y = 0; y < 14; y++) {
-    const off = y > 7 ? wave : 0;
+  const body = variant === 0 ? RAMPS.lacquer[2] : RAMPS.water[2];
+  const shade = variant === 0 ? RAMPS.lacquer[0] : RAMPS.water[0];
+  for (let y = 0; y < 15; y++) {
+    const off = y > 6 ? wave : 0;
+    b.color(y % 4 === 3 ? shade : body);
     b.rect(cx + 1 + off, baseY - 26 + y, 5, 1);
   }
+  // Crest emblem
   b.color(RAMPS.paper[1]);
   b.px(cx + 3, baseY - 22);
-  b.px(cx + 3, baseY - 19);
+  b.rect(cx + 2, baseY - 20, 3, 1);
+  b.px(cx + 3, baseY - 18);
   return b.toCanvas(cx, baseY);
 }
 
-function drawBridge(): SpriteCanvas {
-  const b = new PixelBuf(36, 26);
-  const cx = 18;
-  const baseY = 20;
-  // Arched wooden deck with darker bottom side
-  for (let x = -14; x <= 14; x++) {
-    const arch = Math.round(Math.cos((x / 14) * (Math.PI / 2)) * 3);
-    b.color(RAMPS.wood[0]);
-    b.rect(cx + x, baseY - 1 - arch, 1, 2);
-    b.color(x % 3 === 0 ? RAMPS.wood[1] : RAMPS.wood[2]);
-    b.rect(cx + x, baseY - 4 - arch, 1, 3);
+/**
+ * True 2:1 isometric arched wooden taiko-bashi bridge spanning the tx axis
+ * from west bank (-16, -8) UP-AND-OVER the stream tile to east bank (+16, +8).
+ * Facing=1 mirrors it cleanly to span the ty axis!
+ */
+function drawBridge(snowy = false): SpriteCanvas {
+  const b = new PixelBuf(48, 40);
+  const cx = 24;
+  const baseY = 24; // tile center (wy + TILE_H/2)
+  const deckHalfW = 7; // perpendicular deck half-width along ty axis
+
+  // Helper: 2:1 point along bridge span (u in [-14..+14], v perp in [-deckHalfW..+deckHalfW])
+  const pt = (u: number, v: number): [number, number] => {
+    const arch = Math.round(Math.cos((u / 16) * (Math.PI / 2)) * 5);
+    // u moves along tx (+1, +0.5); v moves along ty (-1, +0.5)
+    return [cx + Math.round(u - v), baseY + Math.round(u * 0.5 + v * 0.5) - arch - 4];
+  };
+
+  // Water contact shadow directly beneath the bridge deck
+  b.ditherEllipse(cx + 1, baseY + 2, 14, 7, '#112A36', 110);
+
+  // Symmetric stone bank abutments anchored flush into both stream banks
+  for (const side of [-14, 14]) {
+    const [ax, ay] = pt(side, 0);
+    b.color(RAMPS.stone[0]);
+    b.rect(ax - 5, ay + 1, 10, 6);
+    b.color(RAMPS.stone[2]);
+    b.rect(ax - 4, ay + 1, 7, 4);
+    b.color(RAMPS.stone[3]);
+    b.rect(ax - 4, ay + 1, 5, 1);
   }
-  // Symmetric back & front vermilion railings with end posts
-  for (const px of [-14, 0, 13]) {
-    const arch = Math.round(Math.cos((px / 14) * (Math.PI / 2)) * 3);
+
+  // Far (back-right) vermilion railing behind the deck
+  for (let u = -14; u <= 14; u++) {
+    const [rx, ry] = pt(u, -deckHalfW);
     b.color(RAMPS.lacquer[0]);
-    b.rect(cx + px, baseY - 11 - arch, 2, 7);
+    b.rect(rx, ry - 4, 2, 2);
+    b.color(snowy ? RAMPS.snow[1] : RAMPS.lacquer[1]);
+    b.rect(rx, ry - 5, 2, 1);
+  }
+  for (const pu of [-14, 0, 14]) {
+    const [rx, ry] = pt(pu, -deckHalfW);
+    b.color(RAMPS.lacquer[0]);
+    b.rect(rx, ry - 7, 2, 7);
+    b.color(RAMPS.paper[1]);
+    b.rect(rx, ry - 8, 2, 1);
+  }
+
+  // Solid watertight arched wooden deck (2x2 stamps prevent rounding pinholes!)
+  for (let u = -15; u <= 15; u++) {
+    const isJoint = (u + 15) % 3 === 0;
+    for (let v = -deckHalfW; v <= deckHalfW; v++) {
+      const [px, py] = pt(u, v);
+      b.color(
+        snowy
+          ? isJoint
+            ? RAMPS.snow[1]
+            : RAMPS.snow[2]
+          : isJoint
+          ? RAMPS.wood[1]
+          : RAMPS.wood[2]
+      );
+      b.rect(px, py, 2, 2);
+    }
+  }
+  // Thick curved dark-wood side arch fascia along the front deck edge
+  for (let u = -15; u <= 15; u++) {
+    const [px, py] = pt(u, deckHalfW);
+    b.color(RAMPS.wood[0]);
+    b.rect(px, py + 1, 2, 4);
+    b.color(RAMPS.wood[1]);
+    b.rect(px, py + 1, 2, 1);
+  }
+
+  // Near (front-left) vermilion railing with solid rails, balusters & brass giboshi finials
+  for (let u = -14; u <= 14; u++) {
+    const [rx, ry] = pt(u, deckHalfW);
+    b.color(RAMPS.lacquer[0]);
+    b.rect(rx, ry - 3, 2, 2);
+    b.color(snowy ? RAMPS.snow[2] : RAMPS.lacquer[2]);
+    b.rect(rx, ry - 6, 2, 1);
+    b.color(RAMPS.lacquer[1]);
+    b.rect(rx, ry - 5, 2, 1);
+    if (u % 5 === 0) {
+      b.color(RAMPS.lacquer[0]);
+      b.rect(rx, ry - 5, 1, 5);
+    }
+  }
+  for (const pu of [-14, 0, 14]) {
+    const [rx, ry] = pt(pu, deckHalfW);
+    b.color(RAMPS.lacquer[0]);
+    b.rect(rx, ry - 8, 2, 9);
     b.color(RAMPS.lacquer[2]);
-    b.rect(cx + px, baseY - 11 - arch, 1, 7);
-    b.color(RAMPS.paper[0]);
-    b.px(cx + px, baseY - 12 - arch);
+    b.rect(rx, ry - 8, 1, 9);
+    b.color(RAMPS.paper[1]);
+    b.rect(rx, ry - 9, 2, 1);
   }
-  b.color(RAMPS.lacquer[2]);
-  for (let x = -14; x <= 14; x++) {
-    const arch = Math.round(Math.cos((x / 14) * (Math.PI / 2)) * 3);
-    b.px(cx + x, baseY - 9 - arch);
-  }
+
   return b.toCanvas(cx, baseY);
 }
 
 function drawLanternString(lightsOn: boolean): SpriteCanvas {
-  const b = new PixelBuf(32, 30);
-  const cx = 16;
-  const baseY = 26;
+  const b = new PixelBuf(36, 32);
+  const cx = 18;
+  const baseY = 27;
+  b.ditherEllipse(cx, baseY + 1, 13, 3, '#1A1C2C', 60);
   b.color(RAMPS.wood[1]);
-  b.rect(cx - 12, baseY - 20, 2, 20);
-  b.rect(cx + 10, baseY - 20, 2, 20);
+  b.rect(cx - 14, baseY - 22, 2, 22);
+  b.rect(cx + 12, baseY - 22, 2, 22);
   b.color(RAMPS.wood[0]);
-  b.line(cx - 11, baseY - 19, cx, baseY - 15);
-  b.line(cx, baseY - 15, cx + 11, baseY - 19);
+  b.line(cx - 13, baseY - 21, cx, baseY - 16);
+  b.line(cx, baseY - 16, cx + 13, baseY - 21);
+  // 5 alternating hanging festival lanterns
   for (const [lx, ly, col] of [
-    [-7, -16, RAMPS.lacquer[2]],
-    [0, -13, RAMPS.paper[2]],
-    [7, -16, RAMPS.lacquer[2]],
+    [-10, -19, RAMPS.lacquer[2]],
+    [-5, -16, RAMPS.paper[2]],
+    [0, -14, RAMPS.lacquer[2]],
+    [5, -16, RAMPS.paper[2]],
+    [10, -19, RAMPS.lacquer[2]],
   ] as const) {
     b.color(lightsOn ? RAMPS.paper[2] : col);
     b.rect(cx + lx - 1, baseY + ly, 3, 4);
+    b.color(RAMPS.wood[0]);
+    b.px(cx + lx, baseY + ly - 1);
   }
   return b.toCanvas(cx, baseY);
 }
@@ -890,76 +1267,78 @@ export function getSprite(
   lightsOn: boolean,
   variant = 0,
   facing = 0,
-  frame = 0
+  frame = 0,
+  snowy = false
 ): SpriteCanvas {
-  const key = `${id}|${season}|${lightsOn ? 1 : 0}|${variant}|${facing}|${frame}`;
+  const isSnow = snowy || season === 'winter';
+  const key = `${id}|${season}|${isSnow ? 1 : 0}|${lightsOn ? 1 : 0}|${variant}|${facing}|${frame}`;
   const hit = spriteCache.get(key);
   if (hit) return hit;
 
   let sp: SpriteCanvas;
   switch (id) {
     case 'sakura':
-      sp = drawTree(getSakuraRamp(season), variant, frame, season === 'winter');
+      sp = drawTree(getSakuraRamp(season), variant, frame, season === 'winter', isSnow);
       break;
     case 'maple':
-      sp = drawTree(getMapleRamp(season), variant, frame, season === 'winter');
+      sp = drawTree(getMapleRamp(season), variant, frame, season === 'winter', isSnow);
       break;
     case 'pine':
-      sp = drawPine(season, variant, frame);
+      sp = drawPine(isSnow, variant, frame);
       break;
     case 'bamboo':
-      sp = drawBamboo(variant, frame);
+      sp = drawBamboo(variant, frame, isSnow);
       break;
     case 'bush':
-      sp = drawBush(season, variant);
+      sp = drawBush(season, variant, isSnow);
       break;
     case 'flowers':
-      sp = drawFlowers(season, variant);
+      sp = drawFlowers(variant, isSnow);
       break;
     case 'rock':
-      sp = drawRock(variant);
+      sp = drawRock(variant, isSnow);
       break;
     case 'shrine':
-      sp = drawBuilding('shrine', season, lightsOn, variant, frame);
+      sp = drawBuilding('shrine', isSnow, lightsOn, variant, frame);
       break;
     case 'house':
-      sp = drawBuilding('house', season, lightsOn, variant, frame);
+      sp = drawBuilding('house', isSnow, lightsOn, variant, frame);
       break;
     case 'kura':
-      sp = drawBuilding('kura', season, lightsOn, variant, frame);
+      sp = drawBuilding('kura', isSnow, lightsOn, variant, frame);
       break;
     case 'watermill':
-      sp = drawBuilding('watermill', season, lightsOn, variant, frame);
+      sp = drawBuilding('watermill', isSnow, lightsOn, variant, frame);
       break;
     case 'torii':
-      sp = drawTorii();
+      sp = drawTorii(isSnow);
       break;
     case 'stone_lantern':
-      sp = drawStoneLantern(lightsOn);
+      sp = drawStoneLantern(lightsOn, isSnow);
       break;
     case 'paper_lantern':
       sp = drawPaperLantern(lightsOn);
       break;
     case 'bench':
-      sp = drawBench();
+      sp = drawBench(isSnow);
       break;
     case 'well':
-      sp = drawWell();
+      sp = drawWell(isSnow);
       break;
     case 'fence':
-      sp = drawFence();
+      sp = drawFence(isSnow);
       break;
     case 'banner':
       sp = drawBanner(variant, frame);
       break;
     case 'bridge':
-      sp = drawBridge();
+      sp = drawBridge(isSnow);
       break;
     case 'lantern_string':
       sp = drawLanternString(lightsOn);
       break;
     default:
-      sp = drawRock(0);
+      sp = drawRock(0, isSnow);
   }
 
   if (facing % 2 === 1) {
