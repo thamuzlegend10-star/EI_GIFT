@@ -41,11 +41,11 @@ export const ITEM_DEFS: ItemDef[] = [
   { id: 'rock', name: 'Rock', category: 'nature', kind: 'prop', footprint: [1, 1], variants: 3, hasFacings: false, frames: 1 },
   { id: 'paddy', name: 'Rice Paddy', category: 'nature', kind: 'path', footprint: [1, 1], variants: 1, hasFacings: false, frames: 1 },
   // Buildings
-  { id: 'shrine', name: 'Shrine', category: 'buildings', kind: 'prop', footprint: [2, 2], variants: 1, hasFacings: true, frames: 1, emitsLight: true, lightRadius: 20, lightOffsetX: -9, lightOffsetY: 1 },
+  { id: 'shrine', name: 'Shrine', category: 'buildings', kind: 'prop', footprint: [2, 2], variants: 1, hasFacings: true, frames: 1, emitsLight: true, lightRadius: 22, lightOffsetX: -10, lightOffsetY: -1 },
   { id: 'torii', name: 'Torii', category: 'buildings', kind: 'prop', footprint: [2, 1], variants: 1, hasFacings: true, frames: 1 },
-  { id: 'house', name: 'Tea House', category: 'buildings', kind: 'prop', footprint: [2, 2], variants: 2, hasFacings: true, frames: 1, emitsLight: true, lightRadius: 20, lightOffsetX: -9, lightOffsetY: 1 },
-  { id: 'kura', name: 'Kura', category: 'buildings', kind: 'prop', footprint: [2, 2], variants: 1, hasFacings: true, frames: 1, emitsLight: true, lightRadius: 16, lightOffsetX: -9, lightOffsetY: -1 },
-  { id: 'watermill', name: 'Watermill', category: 'buildings', kind: 'prop', footprint: [2, 2], variants: 1, hasFacings: true, frames: 8, emitsLight: true, lightRadius: 16, lightOffsetX: -9, lightOffsetY: 1 },
+  { id: 'house', name: 'Farmhouse', category: 'buildings', kind: 'prop', footprint: [2, 2], variants: 2, hasFacings: true, frames: 1, emitsLight: true, lightRadius: 20, lightOffsetX: -10, lightOffsetY: 1 },
+  { id: 'kura', name: 'Storehouse', category: 'buildings', kind: 'prop', footprint: [2, 2], variants: 1, hasFacings: true, frames: 1, emitsLight: true, lightRadius: 16, lightOffsetX: -10, lightOffsetY: -1 },
+  { id: 'watermill', name: 'Watermill', category: 'buildings', kind: 'prop', footprint: [2, 2], variants: 1, hasFacings: true, frames: 8, emitsLight: true, lightRadius: 16, lightOffsetX: -10, lightOffsetY: 1 },
   // Decor
   { id: 'stone_lantern', name: 'Lantern', category: 'decor', kind: 'prop', footprint: [1, 1], variants: 1, hasFacings: false, frames: 1, emitsLight: true, lightRadius: 15, lightOffsetX: 0, lightOffsetY: -6 },
   { id: 'bench', name: 'Bench', category: 'decor', kind: 'prop', footprint: [1, 1], variants: 1, hasFacings: true, frames: 1 },
@@ -412,60 +412,76 @@ function drawTree(
 }
 
 function drawPine(snowy: boolean, variant: number, frame: number): SpriteCanvas {
-  const b = new PixelBuf(40, 58);
-  const cx = 20;
-  const baseY = 51;
+  const b = new PixelBuf(46, 68);
+  const cx = 23;
+  const baseY = 60;
   const sway = [0, 1, 0, -1][frame % 4];
 
-  b.ditherEllipse(cx + 4, baseY + 1, 10, 4, '#1A1C2C', 95);
-  if (snowy) b.ditherEllipse(cx, baseY + 1, 9, 3.5, RAMPS.snow[1], 110);
+  if (variant === 0) {
+    // Tall slender Japanese cedar (Sugi) spire from reference forest backdrop
+    b.ditherEllipse(cx + 4, baseY + 1, 9, 4, '#162436', 100);
+    if (snowy) b.ditherEllipse(cx, baseY + 1, 8, 3.5, RAMPS.snow[1], 110);
 
-  // Textured bark trunk with root flare
-  b.color(RAMPS.bark[0]);
-  b.rect(cx - 2, baseY - 13, 5, 13);
-  b.px(cx - 3, baseY - 1);
-  b.px(cx + 3, baseY - 1);
-  b.color(RAMPS.bark[1]);
-  b.rect(cx - 1, baseY - 13, 3, 13);
-  b.color(RAMPS.bark[2]);
-  b.line(cx - 1, baseY - 12, cx - 1, baseY - 2);
+    b.color(RAMPS.bark[0]);
+    b.rect(cx - 2, baseY - 12, 4, 12);
+    b.color(RAMPS.bark[2]);
+    b.rect(cx - 1, baseY - 12, 1, 12);
 
-  const layers = variant === 0 ? 5 : 6;
-  const leaf = new PixelBuf(40, 58);
-  for (let i = 0; i < layers; i++) {
-    const ty = baseY - 10 - i * (variant === 0 ? 7.5 : 6.5);
-    const hw = 14 - i * 2;
-    const ox = i >= layers - 2 ? sway : 0;
-    for (let dy = 0; dy < 10; dy++) {
-      const span = Math.max(1, Math.floor((hw * (dy + 1)) / 9));
-      for (let dx = -span; dx <= span; dx++) {
-        const edgeJitter = (hash(dx + i * 7, dy * 3) - 0.5) * 0.5;
-        if (Math.abs(dx) === span && dy % 2 === 0 && edgeJitter < 0) continue;
-        // Scalloped bough droop at bottom row
-        if (dy === 9 && Math.abs(dx) % 3 === 1) continue;
-        const left = dx < -1;
-        const right = dx > 2;
-        const col =
-          snowy && (dy <= 2 || (dy === 3 && hash(dx, i * 11) > 0.45))
-            ? left
-              ? RAMPS.snow[2]
+    const leaf = new PixelBuf(46, 68);
+    const tiers = 9;
+    for (let i = 0; i < tiers; i++) {
+      const ty = baseY - 9 - i * 5;
+      const hw = Math.max(2, Math.round(11 - i * 1.05));
+      const ox = i >= 6 ? sway : 0;
+      for (let dy = 0; dy < 7; dy++) {
+        const span = Math.max(1, Math.floor((hw * (dy + 1)) / 6));
+        for (let dx = -span; dx <= span; dx++) {
+          if (Math.abs(dx) === span && dy % 2 === 0 && hash(dx + i * 5, dy) < 0.35) continue;
+          const left = dx < -1;
+          const right = dx > 1;
+          const col =
+            snowy && dy <= 1
+              ? left ? RAMPS.snow[2] : RAMPS.snow[1]
+              : left
+              ? dy <= 2 ? RAMPS.pine[4] : RAMPS.pine[3]
               : right
-              ? RAMPS.snow[0]
-              : RAMPS.snow[1]
-            : left
-            ? dy <= 3
-              ? RAMPS.pine[3]
-              : RAMPS.pine[2]
-            : right
-            ? dy >= 6
-              ? RAMPS.pine[0]
-              : RAMPS.pine[1]
-            : RAMPS.pine[2];
-        leaf.color(col);
-        leaf.px(cx + dx + ox, Math.round(ty) - 8 + dy);
+              ? dy >= 4 ? RAMPS.pine[0] : RAMPS.pine[1]
+              : RAMPS.pine[2];
+          leaf.color(col);
+          leaf.px(cx + dx + ox, ty - 6 + dy);
+        }
       }
     }
+    leaf.cleanOrphans();
+    leaf.selOut(RAMPS.pine[0], snowy ? RAMPS.snow[0] : RAMPS.pine[1]);
+    compositeOver(b, leaf);
+    return b.toCanvas(cx, baseY);
   }
+
+  // Sculpted Japanese black pine (Matsu) with winding reddish trunk & flat cloud needle pads
+  b.ditherEllipse(cx + 4, baseY + 1, 12, 5, '#162436', 100);
+  if (snowy) b.ditherEllipse(cx, baseY + 1, 10, 4, RAMPS.snow[1], 110);
+
+  // Gnarled curving reddish-brown trunk & limbs
+  b.color(RAMPS.bark[0]);
+  b.line(cx - 3, baseY, cx - 1, baseY - 12);
+  b.line(cx - 1, baseY - 12, cx + 2, baseY - 24);
+  b.color(RAMPS.bark[1]);
+  b.rect(cx - 2, baseY - 10, 3, 10);
+  b.line(cx, baseY - 11, cx + 2, baseY - 24);
+  b.line(cx, baseY - 18, cx - 10 + sway, baseY - 24);
+  b.line(cx + 1, baseY - 22, cx + 10 + sway, baseY - 28);
+  b.line(cx + 2, baseY - 24, cx + 1 + sway, baseY - 36);
+  b.color(RAMPS.bark[2]);
+  b.line(cx - 2, baseY - 10, cx - 2, baseY - 2);
+  b.line(cx - 1, baseY - 18, cx - 9 + sway, baseY - 24);
+
+  const leaf = new PixelBuf(46, 68);
+  leaf.clump(cx - 11 + sway, baseY - 26, 8.5, 4.0, RAMPS.pine, 11);
+  leaf.clump(cx + 11 + sway, baseY - 30, 8.5, 4.0, RAMPS.pine, 23);
+  leaf.clump(cx - 2 + sway, baseY - 35, 9.5, 4.3, RAMPS.pine, 37);
+  leaf.clump(cx + 4 + sway, baseY - 40, 7.5, 3.6, RAMPS.pine, 49);
+  if (snowy) applySnowCap(leaf, 0.72);
   leaf.cleanOrphans();
   leaf.selOut(RAMPS.pine[0], snowy ? RAMPS.snow[0] : RAMPS.pine[1]);
   compositeOver(b, leaf);
@@ -547,6 +563,13 @@ function drawIsoBox(
   }
 }
 
+/**
+ * Reference-matched 2:1 isometric Japanese gabled architecture:
+ * - shrine: vermilion pillars, veranda railings, raised stone plinth, indigo tiled roof, gold chigi & katsuogi
+ * - house: farmhouse/tea house with indigo gabled tile roof, dark lower siding, white plaster, shoji porch
+ * - kura: tall 2-story white storehouse with indigo gabled roof & crisp namako-kabe diamond base
+ * - watermill: golden thatched gabled roof (kayabuki), dark timber walls & side paddle wheel in stream
+ */
 function drawBuilding(
   kind: 'shrine' | 'house' | 'kura' | 'watermill',
   snowy: boolean,
@@ -554,222 +577,348 @@ function drawBuilding(
   variant: number,
   frame: number
 ): SpriteCanvas {
-  const b = new PixelBuf(76, 80);
-  const cx = 38;
-  const baseY = 66;
-  const roof = snowy ? RAMPS.snow : RAMPS.roof;
-  const roofMain = snowy ? RAMPS.snow[2] : RAMPS.roof[2];
-  const roofDark = snowy ? RAMPS.snow[0] : RAMPS.roof[0];
-  const roofMid = snowy ? RAMPS.snow[1] : RAMPS.roof[1];
+  const b = new PixelBuf(82, 86);
+  const cx = 41;
+  const baseY = 71;
+  const isThatch = kind === 'watermill';
+  const roofRamp = snowy ? RAMPS.snow : isThatch ? RAMPS.thatch : RAMPS.roof;
+  const roofLit = roofRamp[roofRamp.length - 1];
+  const roofMid = roofRamp[Math.min(2, roofRamp.length - 1)];
+  const roofShade = roofRamp[1];
+  const roofDark = roofRamp[0];
 
-  // Ground shadow toward bottom-right
-  b.ditherEllipse(cx + 8, baseY - 2, 25, 11, '#1A1C2C', 98);
+  // Footprint dimensions tuned per building silhouette
+  const hw = kind === 'kura' ? 18 : 22;
+  const hd = kind === 'kura' ? 9 : 11;
+  const wallH = kind === 'kura' ? 23 : kind === 'shrine' ? 18 : 16;
 
-  // Cut-stone masonry foundation with mortar joints & entry step
-  drawIsoBox(b, cx, baseY, 24, 12, 5, RAMPS.stone[3], RAMPS.stone[2], RAMPS.stone[1]);
+  // Cool indigo drop shadow toward bottom-right
+  b.ditherEllipse(cx + 8, baseY - 2, hw + 5, hd + 2, '#162238', 105);
+
+  // Cut-stone masonry plinth with mortar joints
+  drawIsoBox(b, cx, baseY, hw + 3, hd + 2, 5, RAMPS.stone[3], RAMPS.stone[2], RAMPS.stone[1]);
   b.color(RAMPS.stone[0]);
-  for (let mx = -20; mx < 0; mx += 6) {
-    const sy = baseY + Math.floor(((mx + 24) * 12) / 24);
+  for (let mx = -hw; mx < 0; mx += 6) {
+    const sy = baseY + Math.floor(((mx + hw + 3) * (hd + 2)) / (hw + 3));
     b.rect(cx + mx, sy - 4, 1, 4);
   }
-  for (let mx = 4; mx < 22; mx += 6) {
-    const sy = baseY + 12 - Math.floor((mx * 12) / 24);
+  for (let mx = 4; mx < hw + 1; mx += 6) {
+    const sy = baseY + hd + 2 - Math.floor((mx * (hd + 2)) / (hw + 3));
     b.rect(cx + mx, sy - 4, 1, 4);
   }
-  // Stone entry step on left face
-  drawIsoBox(b, cx - 10, baseY + 7, 5, 2, 2, RAMPS.stone[3], RAMPS.stone[2], RAMPS.stone[1]);
+  // Front entry stone steps (bottom-left facade)
+  if (kind === 'shrine' || kind === 'house') {
+    drawIsoBox(b, cx - 10, baseY + 7, 5, 2, 2, RAMPS.stone[3], RAMPS.stone[2], RAMPS.stone[1]);
+  }
 
-  // Walls
-  const wallTop = RAMPS.plaster[2];
-  const wallL = kind === 'shrine' ? RAMPS.lacquer[2] : RAMPS.plaster[2];
-  const wallR = kind === 'shrine' ? RAMPS.lacquer[1] : kind === 'kura' ? RAMPS.plaster[0] : RAMPS.plaster[1];
-  const wallH = kind === 'kura' ? 21 : 17;
-  drawIsoBox(b, cx, baseY - 5, 20, 10, wallH, wallTop, wallL, wallR);
+  // Main walls
+  const wallL =
+    kind === 'shrine'
+      ? RAMPS.lacquer[2]
+      : kind === 'watermill'
+      ? RAMPS.wood[2]
+      : RAMPS.plaster[2];
+  const wallR =
+    kind === 'shrine'
+      ? RAMPS.lacquer[1]
+      : kind === 'watermill'
+      ? RAMPS.wood[1]
+      : RAMPS.plaster[1];
+  drawIsoBox(b, cx, baseY - 5, hw, hd, wallH, RAMPS.plaster[2], wallL, wallR);
 
-  // Kura namako-kabe diamond wainscoting on lower half of plaster wall
+  // Kura crisp namako-kabe diamond wainscoting
   if (kind === 'kura') {
-    b.color(RAMPS.roof[0]);
-    for (let x = -19; x < 0; x++) {
-      const yBot = baseY - 5 + Math.floor(((x + 20) * 10) / 20);
-      for (let h = 0; h < 7; h++) {
+    for (let x = -hw + 1; x < 0; x++) {
+      const yBot = baseY - 5 + Math.floor(((x + hw) * hd) / hw);
+      for (let h = 0; h < 8; h++) {
         b.color((x + h) % 4 === 0 || (x - h) % 4 === 0 ? RAMPS.plaster[2] : RAMPS.roof[0]);
         b.px(cx + x, yBot - h);
       }
     }
-    for (let x = 0; x <= 19; x++) {
-      const yBot = baseY - 5 + 10 - Math.floor((x * 10) / 20);
-      for (let h = 0; h < 7; h++) {
+    for (let x = 0; x < hw; x++) {
+      const yBot = baseY - 5 + hd - Math.floor((x * hd) / hw);
+      for (let h = 0; h < 8; h++) {
         b.color((x + h) % 4 === 0 || (x - h) % 4 === 0 ? RAMPS.plaster[1] : RAMPS.roof[0]);
         b.px(cx + x, yBot - h);
       }
     }
   }
 
-  // Timber siding planks on watermill
-  if (kind === 'watermill') {
+  // Farmhouse dark vertical wood lower siding
+  if (kind === 'house' || kind === 'watermill') {
     b.color(RAMPS.wood[1]);
-    for (let x = -19; x < 0; x += 2) {
-      const yBot = baseY - 5 + Math.floor(((x + 20) * 10) / 20);
+    for (let x = -hw + 1; x < 0; x += 2) {
+      const yBot = baseY - 5 + Math.floor(((x + hw) * hd) / hw);
       b.rect(cx + x, yBot - 6, 1, 6);
     }
     b.color(RAMPS.wood[0]);
-    for (let x = 1; x < 20; x += 2) {
-      const yBot = baseY - 5 + 10 - Math.floor((x * 10) / 20);
+    for (let x = 1; x < hw; x += 2) {
+      const yBot = baseY - 5 + hd - Math.floor((x * hd) / hw);
       b.rect(cx + x, yBot - 6, 1, 6);
     }
-    // Wet green moss below waterwheel side
-    b.color(RAMPS.grass[0]);
-    b.rect(cx + 15, baseY - 6, 4, 3);
-    b.color(RAMPS.grass[1]);
-    b.px(cx + 16, baseY - 5);
   }
 
-  // Timber frame beams aligned cleanly to the isometric wall corners & midpoints
+  // Vertical corner & bay timber pillars (vermilion on shrine)
   b.color(kind === 'shrine' ? RAMPS.lacquer[0] : RAMPS.wood[1]);
-  for (const bx of [-20, -10, 0, 10, 19]) {
-    const yBot = bx <= 0
-      ? baseY - 5 + Math.floor(((bx + 20) * 10) / 20)
-      : baseY - 5 + 10 - Math.floor((bx * 10) / 20);
+  for (const bx of [-hw, -Math.round(hw / 2), 0, Math.round(hw / 2), hw - 1]) {
+    const yBot =
+      bx <= 0
+        ? baseY - 5 + Math.floor(((bx + hw) * hd) / hw)
+        : baseY - 5 + hd - Math.floor((bx * hd) / hw);
     b.rect(cx + bx, yBot - wallH, 1, wallH + 1);
   }
-  b.line(cx - 20, baseY - 5 - wallH, cx, baseY - 5 - wallH + 10);
-  b.line(cx, baseY - 5 - wallH + 10, cx + 20, baseY - 5 - wallH);
 
-  // Slanted 2:1 doorway & glowing shoji lattice windows
-  const winCol = lightsOn ? RAMPS.paper[2] : RAMPS.wood[0];
-  const winGlow = lightsOn ? RAMPS.paper[0] : RAMPS.wood[1];
-  for (let dx = 0; dx < 7; dx++) {
+  // Warm shoji lattice doors & glowing windows
+  const winCol = lightsOn ? RAMPS.paper[2] : kind === 'shrine' ? RAMPS.paper[0] : RAMPS.wood[0];
+  const winGlow = lightsOn ? RAMPS.paper[1] : RAMPS.wood[1];
+  for (let dx = 0; dx < 9; dx++) {
     const drop = Math.floor(dx / 2);
-    b.color(dx === 0 || dx === 6 ? RAMPS.wood[0] : lightsOn ? winGlow : RAMPS.wood[0]);
-    b.rect(cx - 13 + dx, baseY - 12 + drop, 1, 9);
-    if (dx >= 1 && dx <= 5) {
-      b.color(dx === 3 && kind === 'house' ? RAMPS.wood[1] : winCol);
-      b.rect(cx - 13 + dx, baseY - 11 + drop, 1, 7);
+    b.color(dx === 0 || dx === 8 || dx === 4 ? RAMPS.wood[0] : winGlow);
+    b.rect(cx - 14 + dx, baseY - 13 + drop, 1, 10);
+    if (dx !== 0 && dx !== 8 && dx !== 4) {
+      b.color(winCol);
+      b.rect(cx - 14 + dx, baseY - 12 + drop, 1, 8);
+      if (kind === 'shrine') {
+        b.color(RAMPS.lacquer[1]);
+        b.px(cx - 14 + dx, baseY - 9 + drop);
+        b.px(cx - 14 + dx, baseY - 6 + drop);
+      }
     }
   }
-  // Shrine offering box & hanging bell rope
-  if (kind === 'shrine') {
-    b.color(RAMPS.wood[2]);
-    b.rect(cx - 14, baseY - 3, 7, 3);
-    b.color(RAMPS.wood[0]);
-    b.line(cx - 13, baseY - 2, cx - 8, baseY - 2);
-    b.color(RAMPS.paper[1]);
-    b.px(cx - 10, baseY - 13);
-    b.px(cx - 10, baseY - 12);
-    b.color(RAMPS.plaster[2]);
-    b.line(cx - 10, baseY - 11, cx - 10, baseY - 5);
-  }
-  // Right face shoji lattice window
-  if (kind !== 'kura' || variant === 0) {
-    for (let dx = 0; dx < 8; dx++) {
+  // Right-face lattice window (skip low on watermill so axle stays clear)
+  if (kind === 'kura' || variant === 0) {
+    const wyOff = kind === 'kura' ? 14 : 9;
+    for (let dx = 0; dx < 7; dx++) {
       const rise = Math.floor(dx / 2);
-      b.color(dx === 0 || dx === 7 ? RAMPS.wood[1] : winGlow);
-      b.rect(cx + 6 + dx, baseY - 10 - rise, 1, 6);
-      if (dx >= 1 && dx <= 6) {
-        b.color(dx === 3 || dx === 4 ? RAMPS.wood[1] : winCol);
-        b.rect(cx + 6 + dx, baseY - 9 - rise, 1, 4);
+      b.color(dx === 0 || dx === 6 ? RAMPS.wood[1] : winGlow);
+      b.rect(cx + 5 + dx, baseY - wyOff - rise, 1, 5);
+      if (dx >= 1 && dx <= 5) {
+        b.color(dx === 3 ? RAMPS.wood[1] : winCol);
+        b.rect(cx + 5 + dx, baseY - wyOff + 1 - rise, 1, 3);
       }
     }
   }
 
-  // Tea house stone chimney on right roof shoulder
-  if (kind === 'house') {
-    b.color(RAMPS.stone[1]);
-    b.rect(cx + 12, baseY - 40, 5, 11);
-    b.color(RAMPS.stone[2]);
-    b.rect(cx + 12, baseY - 40, 2, 11);
-    b.color(RAMPS.stone[3]);
-    b.rect(cx + 11, baseY - 41, 7, 2);
-    if (snowy) {
-      b.color(RAMPS.snow[2]);
-      b.rect(cx + 11, baseY - 42, 6, 1);
+  // Shrine vermilion veranda railing + offering box + golden bell rope
+  if (kind === 'shrine') {
+    b.color(RAMPS.lacquer[2]);
+    for (let x = -hw; x <= 0; x++) {
+      const ry = baseY - 4 + Math.floor(((x + hw) * hd) / hw);
+      b.px(cx + x, ry - 4);
+      if (x % 4 === 0) b.rect(cx + x, ry - 4, 1, 4);
+    }
+    b.color(RAMPS.wood[2]);
+    b.rect(cx - 13, baseY - 3, 6, 3);
+    b.color(RAMPS.paper[1]);
+    b.px(cx - 10, baseY - 14);
+    b.color(RAMPS.plaster[2]);
+    b.line(cx - 10, baseY - 13, cx - 10, baseY - 6);
+  }
+
+  // --- TRUE 2:1 ISOMETRIC GABLED ROOF (exact vertex alignment with walls!) ---
+  // Ridge axis u runs along (-1,-0.5) -> (+1,+0.5) matching L->F and B->R wall plates.
+  // Span axis v runs along (+1,-0.5) -> (-1,+0.5) matching B->L and R->F wall plates.
+  const eaveBaseY = baseY - 5 - wallH;
+  const halfU = hw / 2; // 11 (house/shrine/watermill) or 9 (kura)
+  const halfV = hw / 2;
+  const ohU = 3; // gable overhang past front/back walls
+  const ohV = 3; // eave overhang past left/right walls
+  const roofH = kind === 'kura' ? 14 : isThatch ? 15 : 13;
+  const roofLayer = new PixelBuf(82, 86);
+
+  const roofPt = (du: number, dv: number): [number, number] => {
+    const absV = Math.abs(dv);
+    const t = absV / halfV; // 0 at ridge, 1 at wall plate, >1 at eave overhang
+    // Gentle concave sori curve matching traditional Japanese roofs
+    const z = isThatch
+      ? roofH * (1 - t * 0.96)
+      : roofH * (1 - t + 0.14 * t * (1 - t));
+    return [
+      Math.round(cx + du - dv),
+      Math.round(eaveBaseY + (du + dv) * 0.5 - z),
+    ];
+  };
+
+  // Back-right slope (dv < 0) drawn first so ridge overlaps it cleanly
+  for (let du = -(halfU + ohU); du <= halfU + ohU; du += 0.5) {
+    const rib = !isThatch && !snowy && ((Math.round(du + 40)) % 3 === 0);
+    for (let dv = -(halfV + ohV); dv <= 0; dv += 0.5) {
+      const [px, py] = roofPt(du, dv);
+      const isEave = dv <= -(halfV + ohV - 0.8);
+      const col = snowy
+        ? isEave ? RAMPS.snow[0] : RAMPS.snow[1]
+        : isThatch
+        ? Math.floor(-dv) % 4 === 3 ? RAMPS.thatch[0] : RAMPS.thatch[1]
+        : isEave ? roofDark : rib ? roofDark : roofShade;
+      roofLayer.color(col);
+      roofLayer.px(px, py);
     }
   }
 
-  // Curved Japanese tiled hip-and-gable roof with kawara tile ribs & ridge caps
-  const eaveY = baseY - 5 - wallH;
-  const roofLayer = new PixelBuf(76, 80);
-  for (let row = 0; row < 16; row++) {
-    const t = row / 15;
-    const hw = Math.round(29 * (1 - t * 0.72));
-    const curveLift = Math.round(Math.pow(1 - t, 2) * 3);
-    const ry = eaveY + 1 - row;
-    for (let x = -hw; x <= hw; x++) {
-      const isLeft = x < 0;
-      const absX = Math.abs(x);
-      const flare = absX > hw - 5 ? Math.floor((absX - (hw - 5)) / 2) : 0;
-      const rib = (x + row * 2) % 4 === 0;
-      const course = row % 4 === 0;
-      const col =
-        row === 15
-          ? snowy
-            ? RAMPS.snow[2]
-            : kind === 'shrine'
-            ? RAMPS.paper[1]
-            : RAMPS.roof[3]
-          : course && !snowy
-          ? isLeft
-            ? roofMid
-            : roofDark
-          : rib
-          ? isLeft
-            ? roofMid
-            : roofDark
-          : isLeft
-          ? roofMain
-          : roofMid;
-      roofLayer.color(col);
-      roofLayer.px(cx + x, ry - flare + curveLift - (row > 11 ? 1 : 0));
+  // Front-right triangular gable wall (at du = +halfU, facing viewer's right)
+  for (let dv = -halfV; dv <= halfV; dv += 0.5) {
+    const [gx, gyTop] = roofPt(halfU, dv);
+    const gxBase = Math.round(cx + halfU - dv);
+    const gyBase = Math.round(eaveBaseY + (halfU + dv) * 0.5);
+    const gableCol =
+      kind === 'shrine'
+        ? RAMPS.lacquer[1]
+        : kind === 'watermill'
+        ? RAMPS.wood[1]
+        : RAMPS.plaster[1];
+    roofLayer.color(gableCol);
+    for (let y = gyTop; y <= gyBase; y++) {
+      roofLayer.px(gx, y);
+    }
+    // Small triangular gable vent / ornament
+    if (Math.abs(dv) < 2 && kind === 'kura') {
+      roofLayer.color(RAMPS.roof[0]);
+      roofLayer.px(gxBase, gyBase - 4);
+      roofLayer.px(gxBase, gyBase - 5);
     }
   }
-  // White plaster ridge end-caps (onigawara)
-  if (!snowy) {
-    roofLayer.color(RAMPS.plaster[2]);
-    roofLayer.px(cx - 8, eaveY - 15);
-    roofLayer.px(cx + 8, eaveY - 15);
+
+  // Broad front-left slope (dv >= 0, facing viewer's bottom-left sun side)
+  for (let du = -(halfU + ohU); du <= halfU + ohU; du += 0.5) {
+    const rib = (Math.round(du + 40)) % 3 === 0;
+    const isGableEdge = du >= halfU + ohU - 0.8 || du <= -(halfU + ohU - 0.8);
+    for (let dv = 0; dv <= halfV + ohV; dv += 0.5) {
+      const [px, py] = roofPt(du, dv);
+      const isEave = dv >= halfV + ohV - 0.8;
+      let col: string;
+      if (snowy) {
+        col = isEave ? RAMPS.snow[0] : dv < halfV * 0.45 ? RAMPS.snow[2] : RAMPS.snow[1];
+      } else if (isThatch) {
+        col = isEave
+          ? RAMPS.thatch[0]
+          : isGableEdge
+          ? RAMPS.thatch[1]
+          : Math.floor(dv) % 4 === 3
+          ? RAMPS.thatch[1]
+          : rib
+          ? RAMPS.thatch[2]
+          : dv < 5
+          ? RAMPS.thatch[4]
+          : RAMPS.thatch[3];
+      } else {
+        col = isEave
+          ? roofDark
+          : isGableEdge
+          ? kind === 'shrine' ? RAMPS.lacquer[2] : RAMPS.roof[3]
+          : rib
+          ? roofShade
+          : dv < 3.5
+          ? roofLit
+          : roofMid;
+      }
+      roofLayer.color(col);
+      roofLayer.px(px, py);
+    }
   }
+
+  // Crisp angled bargeboard trim along the front-right gable edge (signature reference detail!)
+  const trimCol = snowy
+    ? RAMPS.snow[2]
+    : kind === 'shrine'
+    ? RAMPS.lacquer[2]
+    : isThatch
+    ? RAMPS.thatch[0]
+    : RAMPS.roof[3];
+  for (let dv = -(halfV + ohV); dv <= halfV + ohV; dv += 0.5) {
+    const [bx, by] = roofPt(halfU + ohU, dv);
+    roofLayer.color(trimCol);
+    roofLayer.px(bx, by);
+    roofLayer.color(roofDark);
+    roofLayer.px(bx, by + 1);
+  }
+
+  // Heavy ridge beam capping the roof peak (dv = 0)
+  for (let du = -(halfU + ohU); du <= halfU + ohU; du += 0.5) {
+    const [rx, ry] = roofPt(du, 0);
+    roofLayer.color(
+      snowy
+        ? RAMPS.snow[2]
+        : kind === 'shrine'
+        ? RAMPS.lacquer[2]
+        : isThatch
+        ? RAMPS.thatch[1]
+        : RAMPS.roof[0]
+    );
+    roofLayer.rect(rx, ry - 2, 1, 3);
+    roofLayer.color(
+      snowy
+        ? RAMPS.snow[2]
+        : kind === 'shrine'
+        ? RAMPS.paper[1]
+        : isThatch
+        ? RAMPS.thatch[4]
+        : RAMPS.roof[3]
+    );
+    roofLayer.px(rx, ry - 2);
+  }
+
+  // White plaster ridge end-caps (onigawara) on tiled roofs
+  if (!snowy && !isThatch && kind !== 'shrine') {
+    for (const endU of [-(halfU + ohU), halfU + ohU]) {
+      const [ox, oy] = roofPt(endU, 0);
+      roofLayer.color(RAMPS.plaster[2]);
+      roofLayer.rect(ox - 1, oy - 3, 2, 2);
+    }
+  }
+
   // Eave snow icicles when snowy
   if (snowy) {
     roofLayer.color(RAMPS.water[4]);
-    for (const ix of [-22, -14, -4, 6, 15, 22]) {
-      roofLayer.rect(cx + ix, eaveY + 3, 1, ix % 2 === 0 ? 3 : 2);
+    for (let du = -halfU; du <= halfU; du += 5) {
+      const [ix, iy] = roofPt(du, halfV + ohV);
+      roofLayer.rect(ix, iy + 1, 1, du % 2 === 0 ? 2 : 1);
     }
   }
+
   roofLayer.cleanOrphans();
-  roofLayer.selOut(roofDark, snowy ? RAMPS.snow[1] : roof[roof.length - 1]);
+  roofLayer.selOut(roofDark, roofLit);
 
-  // Eave shadow cast onto upper wall
-  b.color('#1A1C2C', 115);
-  for (let x = -20; x <= 20; x++) {
-    const yOff = x <= 0 ? Math.floor(((x + 20) * 10) / 20) : 10 - Math.floor((x * 10) / 20);
-    b.px(cx + x, eaveY + yOff + 1);
+  // Dark eave shadow cast onto upper facade
+  b.color('#162238', 110);
+  for (let x = -hw; x <= 0; x++) {
+    const yOff = Math.floor(((x + hw) * hd) / hw);
+    b.px(cx + x, eaveBaseY + yOff + 1);
+    b.px(cx + x, eaveBaseY + yOff + 2);
   }
-
   compositeOver(b, roofLayer);
 
-  // Shrine gold chigi finials & katsuogi ridge logs
+  // Iconic Shrine crossed golden/vermilion Chigi X-finials & horizontal Katsuogi logs
   if (kind === 'shrine') {
-    b.color(RAMPS.paper[1]);
-    b.line(cx - 6, eaveY - 22, cx - 2, eaveY - 17);
-    b.line(cx + 6, eaveY - 22, cx + 2, eaveY - 17);
-    b.rect(cx - 3, eaveY - 18, 6, 2);
-    b.color(RAMPS.lacquer[2]);
-    b.line(cx - 6, eaveY - 16, cx + 6, eaveY - 16);
+    for (const rEnd of [-(halfU + ohU - 2), halfU + ohU - 2]) {
+      const [fx, fy] = roofPt(rEnd, 0);
+      b.color(RAMPS.lacquer[2]);
+      b.line(fx - 3, fy - 7, fx + 3, fy + 1);
+      b.line(fx + 3, fy - 7, fx - 3, fy + 1);
+      b.color(RAMPS.paper[1]);
+      b.px(fx - 3, fy - 7);
+      b.px(fx + 3, fy - 7);
+    }
+    for (const ku of [-6, 0, 6]) {
+      const [kx, ky] = roofPt(ku, 0);
+      b.color(RAMPS.paper[1]);
+      b.rect(kx - 1, ky - 4, 4, 2);
+    }
   }
 
-  // Hanging eave paper lantern on tea house & shrine
-  if (kind === 'house' || kind === 'shrine') {
-    b.color(RAMPS.wood[0]);
-    b.px(cx - 19, eaveY + 2);
-    b.color(lightsOn ? RAMPS.paper[2] : RAMPS.lacquer[2]);
-    b.rect(cx - 20, eaveY + 3, 3, 4);
-    b.color(RAMPS.wood[0]);
-    b.px(cx - 19, eaveY + 7);
+  // Hanging vermilion lanterns flanking shrine/farmhouse front eaves
+  if (kind === 'shrine' || kind === 'house') {
+    for (const lu of [-6, 4]) {
+      const [lx, ly] = roofPt(lu, halfV + 1.5);
+      b.color(lightsOn ? RAMPS.paper[2] : RAMPS.lacquer[2]);
+      b.rect(lx - 1, ly + 1, 3, 4);
+      b.color(RAMPS.wood[0]);
+      b.px(lx, ly);
+      b.px(lx, ly + 5);
+    }
   }
 
   // Turning 8-frame watermill wheel dipped directly into the adjacent stream ([tx+1, ty])!
   if (kind === 'watermill') {
-    // Center of wheel sits just outside the front-right wall (+tx side), low enough to dip into water
     const wx = cx + 19;
     const wy = baseY - 2;
     const r = 9;
@@ -779,24 +928,20 @@ function drawBuilding(
     b.color(RAMPS.wood[2]);
     b.rect(cx + 12, wy - 1, 7, 1);
 
-    // Wheel rim (isometric foreshortened oval aligned vertically parallel to the right wall / stream!)
     const rx = 5;
     const ry = r;
     const rot = (frame / 8) * Math.PI * 2;
-    // Back/far spokes
     b.color(RAMPS.wood[1]);
     for (let k = 0; k < 6; k++) {
       const ang = rot + (k * Math.PI * 2) / 6;
       b.line(wx, wy, wx + Math.round(Math.cos(ang) * rx), wy + Math.round(Math.sin(ang) * ry));
     }
-    // Outer double rim
     b.color(RAMPS.wood[0]);
     for (let a = 0; a < 28; a++) {
       const ang = (a / 28) * Math.PI * 2;
       b.px(wx + Math.round(Math.cos(ang) * rx), wy + Math.round(Math.sin(ang) * ry));
       b.px(wx + Math.round(Math.cos(ang) * (rx - 1)), wy + Math.round(Math.sin(ang) * (ry - 1)));
     }
-    // Wooden paddles dipped into stream with white spray drops
     for (let k = 0; k < 6; k++) {
       const ang = rot + (k * Math.PI * 2) / 6;
       const px = wx + Math.round(Math.cos(ang) * rx);
@@ -808,7 +953,6 @@ function drawBuilding(
         b.px(px + 1, py + 1);
       }
     }
-    // Hub cap
     b.color(RAMPS.wood[3]);
     b.rect(wx - 1, wy - 1, 3, 3);
     // Turbulent 2:1 isometric whitewater splash aligned with the flowing stream
@@ -970,34 +1114,41 @@ function drawFlowers(variant: number, snowy = false): SpriteCanvas {
 }
 
 function drawStoneLantern(lightsOn: boolean, snowy = false): SpriteCanvas {
-  const b = new PixelBuf(24, 32);
-  const cx = 12;
-  const baseY = 27;
-  b.ditherEllipse(cx + 2, baseY + 1, 5.5, 2.5, '#1A1C2C', 92);
+  // Taller sculptural courtyard toro matching the reference shrine plaza
+  const b = new PixelBuf(26, 36);
+  const cx = 13;
+  const baseY = 31;
+  b.ditherEllipse(cx + 3, baseY + 1, 6, 3, '#162238', 100);
+  // Wide stepped base
   b.color(RAMPS.stone[0]);
-  b.rect(cx - 4, baseY - 3, 8, 3);
+  b.rect(cx - 5, baseY - 3, 10, 3);
   b.color(RAMPS.stone[2]);
-  b.rect(cx - 3, baseY - 3, 5, 2);
+  b.rect(cx - 4, baseY - 3, 7, 2);
+  // Tall slender shaft
   b.color(RAMPS.stone[1]);
-  b.rect(cx - 1, baseY - 12, 3, 9);
+  b.rect(cx - 2, baseY - 15, 4, 12);
   b.color(RAMPS.stone[2]);
-  b.rect(cx - 1, baseY - 12, 1, 9);
-  b.color(RAMPS.stone[3]);
-  b.rect(cx - 4, baseY - 13, 8, 2);
-  // Carved fire-box
+  b.rect(cx - 2, baseY - 15, 2, 12);
+  // Platform tray (chudai)
   b.color(RAMPS.stone[0]);
-  b.rect(cx - 3, baseY - 17, 6, 4);
-  b.color(lightsOn ? RAMPS.paper[2] : RAMPS.stone[1]);
-  b.rect(cx - 2, baseY - 16, 4, 3);
-  // Mossy capstone & lotus finial
+  b.rect(cx - 5, baseY - 16, 10, 2);
+  b.color(RAMPS.stone[3]);
+  b.rect(cx - 5, baseY - 17, 10, 1);
+  // Carved fire-box (hibukuro)
+  b.color(RAMPS.stone[0]);
+  b.rect(cx - 3, baseY - 22, 6, 5);
+  b.color(lightsOn ? RAMPS.paper[2] : RAMPS.paper[0]);
+  b.rect(cx - 2, baseY - 21, 4, 3);
+  // Broad flaring pagoda roof cap (kasa) + lotus finial
   b.color(snowy ? RAMPS.snow[2] : RAMPS.stone[2]);
-  b.rect(cx - 5, baseY - 19, 10, 2);
-  b.rect(cx - 3, baseY - 21, 6, 2);
+  b.rect(cx - 6, baseY - 24, 12, 2);
+  b.rect(cx - 4, baseY - 26, 8, 2);
   b.color(snowy ? RAMPS.snow[2] : RAMPS.stone[3]);
-  b.px(cx, baseY - 22);
+  b.rect(cx - 5, baseY - 24, 8, 1);
+  b.rect(cx - 1, baseY - 28, 2, 2);
   if (!snowy) {
     b.color(RAMPS.grass[2]);
-    b.px(cx - 4, baseY - 19);
+    b.px(cx - 5, baseY - 24);
   }
   return b.toCanvas(cx, baseY);
 }

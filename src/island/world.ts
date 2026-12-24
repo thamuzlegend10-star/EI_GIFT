@@ -26,7 +26,7 @@ export interface WorldState {
 }
 
 export const WORLD_SIZE = 28;
-const SAVE_KEY = 'ei_gift_pixel_island_v2';
+const SAVE_KEY = 'ei_gift_pixel_island_v3';
 
 function hash2(x: number, y: number): number {
   let h = (x * 374761393 + y * 668265263) | 0;
@@ -150,9 +150,12 @@ export function createInitialWorld(): WorldState {
     }
   }
 
-  // Connected stone path: Shrine -> Torii -> Bridge (15,13) -> Tea House & Well, plus south beach fork
+  // Connected stone path + warm shrine courtyard plaza (matching reference composition)
   const stoneCoords: Array<[number, number]> = [
-    [9, 10], [9, 11], [10, 11], [10, 12], [11, 12], [11, 13],
+    // Shrine front courtyard plaza
+    [7, 8], [8, 8], [9, 8], [10, 8],
+    [7, 9], [8, 9], [9, 9], [10, 9],
+    [8, 10], [9, 10], [9, 11], [10, 11], [10, 12], [11, 12], [11, 13],
     [12, 13], [13, 13], [14, 13], // west bridge approach
     [16, 13], [16, 12], [16, 11], [16, 10], // east bridge approach -> Tea House
     [13, 14], [14, 14], [14, 15], [14, 16], [14, 17], [14, 18], [14, 19], [14, 20],
@@ -186,22 +189,33 @@ export function createInitialWorld(): WorldState {
     { uid: nextUid(), id: 'house', tx: 17, ty: 8, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'kura', tx: 11, ty: 16, variant: 0, facing: 1 },
     { uid: nextUid(), id: 'watermill', tx: 14, ty: 12, variant: 0, facing: 0 },
-    // Sakura grove
-    { uid: nextUid(), id: 'sakura', tx: 6, ty: 7, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'sakura', tx: 12, ty: 7, variant: 1, facing: 0 },
+    // Sakura groves framing left & right slopes
+    { uid: nextUid(), id: 'sakura', tx: 6, ty: 8, variant: 0, facing: 0 },
+    { uid: nextUid(), id: 'sakura', tx: 5, ty: 10, variant: 1, facing: 0 },
     { uid: nextUid(), id: 'sakura', tx: 12, ty: 10, variant: 2, facing: 0 },
     { uid: nextUid(), id: 'sakura', tx: 19, ty: 10, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'sakura', tx: 10, ty: 14, variant: 1, facing: 0 },
     { uid: nextUid(), id: 'sakura', tx: 20, ty: 18, variant: 2, facing: 0 },
-    // Maple, Pine, Bamboo
+    // Dense layered Japanese cedar (variant 0) & sculpted cloud-pad pine (variant 1) backdrop
+    { uid: nextUid(), id: 'pine', tx: 6, ty: 6, variant: 0, facing: 0 },
+    { uid: nextUid(), id: 'pine', tx: 7, ty: 5, variant: 0, facing: 0 },
+    { uid: nextUid(), id: 'pine', tx: 10, ty: 6, variant: 0, facing: 0 },
+    { uid: nextUid(), id: 'pine', tx: 11, ty: 6, variant: 0, facing: 0 },
+    { uid: nextUid(), id: 'pine', tx: 12, ty: 7, variant: 1, facing: 0 },
+    { uid: nextUid(), id: 'pine', tx: 13, ty: 6, variant: 0, facing: 0 },
+    { uid: nextUid(), id: 'pine', tx: 14, ty: 6, variant: 0, facing: 0 },
+    { uid: nextUid(), id: 'pine', tx: 15, ty: 7, variant: 1, facing: 0 },
+    { uid: nextUid(), id: 'pine', tx: 7, ty: 10, variant: 1, facing: 0 },
+    { uid: nextUid(), id: 'pine', tx: 6, ty: 14, variant: 0, facing: 0 },
+    { uid: nextUid(), id: 'pine', tx: 6, ty: 16, variant: 1, facing: 0 },
+    // Maple & Bamboo
     { uid: nextUid(), id: 'maple', tx: 6, ty: 12, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'maple', tx: 16, ty: 19, variant: 1, facing: 0 },
-    { uid: nextUid(), id: 'pine', tx: 7, ty: 10, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'pine', tx: 14, ty: 6, variant: 1, facing: 0 },
-    { uid: nextUid(), id: 'pine', tx: 6, ty: 15, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'bamboo', tx: 7, ty: 18, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'bamboo', tx: 7, ty: 19, variant: 1, facing: 0 },
-    // Details & lights (bridge connects west bank [14,13] <-> east bank [16,13]!)
+    // Shrine courtyard stone lanterns, banner & details
+    { uid: nextUid(), id: 'stone_lantern', tx: 7, ty: 9, variant: 0, facing: 0 },
+    { uid: nextUid(), id: 'stone_lantern', tx: 10, ty: 9, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'stone_lantern', tx: 11, ty: 11, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'stone_lantern', tx: 13, ty: 15, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'paper_lantern', tx: 14, ty: 14, variant: 0, facing: 0 },
@@ -211,12 +225,16 @@ export function createInitialWorld(): WorldState {
     { uid: nextUid(), id: 'well', tx: 17, ty: 11, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'bench', tx: 16, ty: 17, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'bridge', tx: 15, ty: 13, variant: 0, facing: 0 },
+    { uid: nextUid(), id: 'rock', tx: 10, ty: 7, variant: 1, facing: 0 },
     { uid: nextUid(), id: 'rock', tx: 17, ty: 12, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'rock', tx: 20, ty: 16, variant: 2, facing: 0 },
     { uid: nextUid(), id: 'bush', tx: 9, ty: 15, variant: 1, facing: 0 },
     { uid: nextUid(), id: 'bush', tx: 19, ty: 12, variant: 0, facing: 0 },
+    { uid: nextUid(), id: 'bush', tx: 12, ty: 8, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'flowers', tx: 13, ty: 16, variant: 0, facing: 0 },
     { uid: nextUid(), id: 'flowers', tx: 15, ty: 18, variant: 1, facing: 0 },
+    { uid: nextUid(), id: 'flowers', tx: 8, ty: 12, variant: 1, facing: 0 },
+    { uid: nextUid(), id: 'flowers', tx: 12, ty: 19, variant: 0, facing: 0 },
   ];
 
   return { version: 1, size, tiles, objects };
