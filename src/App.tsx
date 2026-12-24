@@ -7,6 +7,7 @@ import { ChapterLetter } from './components/ChapterLetter';
 import { ChapterMemories } from './components/ChapterMemories';
 import { ChapterWishes } from './components/ChapterWishes';
 import { ChapterVoucher } from './components/ChapterVoucher';
+import { IslandView } from './island/IslandView';
 
 function isBeforeUnlock(): boolean {
   if (!giftData.enableNewYearLock) return false;
@@ -17,6 +18,7 @@ export function App() {
   const [isLocked, setIsLocked] = useState<boolean>(() => isBeforeUnlock());
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isOpened, setIsOpened] = useState(false);
+  const [showIsland, setShowIsland] = useState(false);
 
   // Request fullscreen automatically on mount (if allowed) or on first tap/click
   useEffect(() => {
@@ -52,6 +54,10 @@ export function App() {
     setIsLocked(isBeforeUnlock());
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  if (showIsland) {
+    return <IslandView onBack={() => setShowIsland(false)} />;
+  }
 
   return (
     <div className="min-h-dvh bg-alabaster text-ink relative">
@@ -123,6 +129,13 @@ export function App() {
                   >
                     Gift
                   </a>
+                  <button
+                    type="button"
+                    onClick={() => setShowIsland(true)}
+                    className="px-3 py-1 rounded-full border border-champagne/50 text-champagne hover:bg-champagne hover:text-[#120D0A] transition-colors cursor-pointer"
+                  >
+                    Island
+                  </button>
                 </nav>
               </div>
             </header>
@@ -136,10 +149,17 @@ export function App() {
                 <h1 className="font-serif text-4xl sm:text-6xl font-normal leading-[1.08] text-ink mb-5">
                   Happy New Year, {giftData.recipientName}.
                 </h1>
-                <p className="text-sm sm:text-base text-taupe font-light max-w-md mx-auto">
+                <p className="text-sm sm:text-base text-taupe font-light max-w-md mx-auto mb-6">
                   Four small chapters curated for you—take your time scrolling
                   through them.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => setShowIsland(true)}
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-champagne text-[#120D0A] text-xs uppercase tracking-[0.18em] font-semibold hover:bg-rose transition-colors cursor-pointer"
+                >
+                  Explore Pixel Island →
+                </button>
               </section>
 
               <ChapterLetter />
