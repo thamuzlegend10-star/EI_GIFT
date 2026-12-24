@@ -10,14 +10,11 @@ import {
 } from './palette';
 import { ITEM_MAP, getSprite } from './sprites';
 import {
+  PADDY_BOUNDS,
+  type PlacedObject,
   type TileData,
   type WorldState,
-  clearSavedWorld,
-  cloneWorld,
   createInitialWorld,
-  loadWorld,
-  nextUid,
-  saveWorld,
   tileIndex,
 } from './world';
 import { islandAudio } from './audio';
@@ -35,10 +32,11 @@ interface Particle {
   vz: number;
   life: number;
   maxLife: number;
-  kind: 'petal' | 'dust' | 'firefly' | 'rain' | 'snow' | 'butterfly' | 'smoke' | 'splash';
+  kind: 'petal' | 'firefly' | 'rain' | 'snow' | 'butterfly' | 'smoke' | 'splash';
   color: string;
   phase: number;
-  depth: number; // 0 = far, 1 = mid, 2 = near
+  depth: number;
+  settled?: number;
 }
 
 interface Ripple {
@@ -49,21 +47,14 @@ interface Ripple {
   color: string;
 }
 
-interface ShootingStar {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  life: number;
-  maxLife: number;
-}
-
 interface Koi {
   x: number;
   y: number;
   ang: number;
   speed: number;
-  color: string;
+  body: string;
+  spot: string;
+  phase: number;
 }
 
 interface Bird {
@@ -75,8 +66,28 @@ interface Bird {
   phase: number;
 }
 
-export interface IslandEngineCallbacks {
-  onHistoryChange: (canUndo: boolean, canRedo: boolean) => void;
+interface ShootingStar {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+}
+
+interface PaddyClump {
+  wx: number;
+  wy: number;
+  tx: number;
+  ty: number;
+  phase: number;
+  tall: number;
+}
+
+function hashP(x: number, y: number): number {
+  let h = (x * 374761393 + y * 668265263) | 0;
+  h = ((h ^ (h >> 13)) * 1274126177) | 0;
+  return ((h ^ (h >> 16)) >>> 0) / 4294967295;
 }
 
 export class IslandEngine {
@@ -89,59 +100,49 @@ export class IslandEngine {
   private lightCanvas: HTMLCanvasElement;
   private cloudCanvas: HTMLCanvasElement;
   private glowSprite: HTMLCanvasElement;
+  private bounceSprite: HTMLCanvasElement;
+
   private terrainOriginX = 0;
   private terrainOriginY = 0;
   private terrainDirty = true;
   private skyDirty = true;
-  private objectsDirty = true;
-  private sortedObjects: WorldState['objects'] = [];
-  private popEnds = new Map<string, number>();
-  private stars: Array<[number, number, number]> = [];
-  private shimmerTiles: Array<[number, number, number, number, boolean]> = [];
-  private animTiles: Array<[number, number, number, number, 'paddy' | 'grass', string]> = [];
-  private lightsBuf: Array<[number, number, number]> = [];
 
   private world: WorldState;
-  private undoStack: WorldState[] = [];
-  private redoStack: WorldState[] = [];
-  private callbacks: IslandEngineCallbacks;
+  private sortedObjects: PlacedObject[];
+  private stars: Array<[number, number, number]> = [];
+  private shimmerTiles: Array<[number, number, number, number, boolean]> = [];
+  private pondTiles: Array<[number, number, number, number]> = [];
+  private grassTufts: Array<[number, number, number, number, string]> = [];
+  private paddyClumps: PaddyClump[] = [];
+  private lightsBuf: Array<[number, number, number, number, number]> = [];
 
   private zoom = 3; // integer 2..5
-  private camX = 0; // art pixels
+  private camX = 0;
   private camY = 0;
   private timeOfDay: TimeOfDay = 'noon';
   private season: Season = 'spring';
   private weather: Weather = 'clear';
 
-  private activeTool: string | null = null;
-  private eraser = false;
-  private variant = 0;
-  private facing = 0;
-
-  private hoverTile: [number, number] | null = null;
-  private dragging = false;
   private pointerDown = false;
-  private pointerStartX = 0;
-  private pointerStartY = 0;
   private lastPointerX = 0;
   private lastPointerY = 0;
-  private saveTimer = 0;
 
   private particles: Particle[] = [];
   private ripples: Ripple[] = [];
+  private kois: Koi[] = [];
+  private birds: Bird[] = [];
   private shootingStar: ShootingStar | null = null;
   private smokeTimer = 0;
   private nextLightning = 7;
   private flashAlpha = 0;
   private nextStar = 4.5;
-  private kois: Koi[] = [];
-  private birds: Bird[] = [];
+
   private rafId = 0;
   private lastTs = 0;
   private elapsed = 0;
   private destroyed = false;
 
-  constructor(canvas: HTMLCanvasElement, callbacks: IslandEngineCallbacks) {
+  constructor(canvas: HTMLCanvasElement) {
     this.displayCanvas = canvas;
     this.displayCtx = canvas.getContext('2d', { alpha: false })!;
     this.displayCtx.imageSmoothingEnabled = false;
@@ -153,27 +154,40 @@ export class IslandEngine {
     this.skyCanvas = document.createElement('canvas');
     this.terrainCanvas = document.createElement('canvas');
     this.lightCanvas = document.createElement('canvas');
-
     this.cloudCanvas = this.buildCloudPattern();
-    this.glowSprite = this.buildDitherGlow();
+    this.glowSprite = this.buildRadialGlow(56, [
+      [0, 'rgba(255, 226, 152, 0.44)'],
+      [0.36, 'rgba(255, 184, 96, 0.2)'],
+      [0.72, 'rgba(232, 128, 66, 0.05)'],
+      [1, 'rgba(232, 128, 66, 0)'],
+    ]);
+    this.bounceSprite = this.buildRadialGlow(48, [
+      [0, 'rgba(255, 200, 118, 0.28)'],
+      [0.5, 'rgba(240, 152, 82, 0.1)'],
+      [1, 'rgba(240, 152, 82, 0)'],
+    ]);
 
-    this.callbacks = callbacks;
-    this.world = loadWorld();
+    this.world = createInitialWorld();
+    this.sortedObjects = [...this.world.objects].sort(
+      (a, b) => a.tx + a.ty - (b.tx + b.ty) || a.tx - b.tx
+    );
+
     this.terrainOriginX = (this.world.size * TILE_W) / 2;
     this.terrainOriginY = 48;
     this.terrainCanvas.width = this.world.size * TILE_W;
     this.terrainCanvas.height = this.world.size * TILE_H + 96;
 
-    // Deterministic pixel star positions (normalized 0..1)
-    for (let i = 0; i < 48; i++) {
+    for (let i = 0; i < 54; i++) {
       const sx = ((i * 73 + 19) % 100) / 100;
       const sy = ((i * 41 + 7) % 100) / 100;
-      this.stars.push([sx, sy, i % 5 === 0 ? 2 : 1]);
+      this.stars.push([sx, sy, i % 6 === 0 ? 2 : 1]);
     }
 
-    // Center camera slightly higher so sky + horizon + full island frame beautifully
+    // Frame the full curated shrine/stream/bridge/paddy diorama right away
+    const w = canvas.clientWidth || window.innerWidth;
+    this.zoom = w < 640 ? 2 : 3;
     this.camX = 0;
-    this.camY = (this.world.size * TILE_H) / 2 - 22;
+    this.camY = (this.world.size * TILE_H) / 2 - 18;
 
     this.initAmbientLife();
     this.resize();
@@ -181,6 +195,18 @@ export class IslandEngine {
 
     this.lastTs = performance.now();
     this.loop(this.lastTs);
+  }
+
+  private buildRadialGlow(size: number, stops: Array<[number, string]>): HTMLCanvasElement {
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d')!;
+    const grad = ctx.createRadialGradient(size / 2, size / 2, 1, size / 2, size / 2, size / 2);
+    for (const [pos, col] of stops) grad.addColorStop(pos, col);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    return c;
   }
 
   private buildCloudPattern(): HTMLCanvasElement {
@@ -195,10 +221,10 @@ export class IslandEngine {
           Math.sin(x * 0.08 + Math.cos(y * 0.09) * 1.4) *
           Math.cos(y * 0.075 - Math.sin(x * 0.05));
         const i = (y * c.width + x) * 4;
-        if (v > 0.25 && bayerThreshold(x, y) < (v - 0.25) * 1.3) {
-          img.data[i] = 18;
+        if (v > 0.24 && bayerThreshold(x, y) < (v - 0.24) * 1.35) {
+          img.data[i] = 16;
           img.data[i + 1] = 22;
-          img.data[i + 2] = 44;
+          img.data[i + 2] = 46;
           img.data[i + 3] = 255;
         }
       }
@@ -207,43 +233,21 @@ export class IslandEngine {
     return c;
   }
 
-  private buildDitherGlow(): HTMLCanvasElement {
-    const size = 48;
-    const c = document.createElement('canvas');
-    c.width = size;
-    c.height = size;
-    const ctx = c.getContext('2d')!;
-    const grad = ctx.createRadialGradient(
-      size / 2,
-      size / 2,
-      1,
-      size / 2,
-      size / 2,
-      size / 2
-    );
-    grad.addColorStop(0, 'rgba(255, 224, 150, 0.42)');
-    grad.addColorStop(0.35, 'rgba(255, 186, 98, 0.2)');
-    grad.addColorStop(0.7, 'rgba(235, 130, 68, 0.06)');
-    grad.addColorStop(1, 'rgba(235, 130, 68, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-    return c;
-  }
-
   private initAmbientLife() {
     this.kois = [
-      { x: 18.0, y: 15.0, ang: 0.4, speed: 0.45, color: '#E85A3C' },
-      { x: 18.6, y: 15.5, ang: 2.3, speed: 0.36, color: '#FAF0DC' },
-      { x: 17.6, y: 15.4, ang: -1.1, speed: 0.42, color: '#F0A848' },
-      { x: 18.8, y: 14.9, ang: 1.5, speed: 0.3, color: '#E85A3C' },
+      { x: 17.8, y: 15.0, ang: 0.4, speed: 0.44, body: '#E85A3C', spot: '#FAF0DC', phase: 0.2 },
+      { x: 18.6, y: 15.5, ang: 2.3, speed: 0.35, body: '#FAF0DC', spot: '#E85A3C', phase: 1.7 },
+      { x: 17.5, y: 15.6, ang: -1.1, speed: 0.4, body: '#F0A848', spot: '#FFF8E2', phase: 3.1 },
+      { x: 18.9, y: 14.9, ang: 1.5, speed: 0.31, body: '#D94436', spot: '#FAF0DC', phase: 4.5 },
+      { x: 18.3, y: 15.2, ang: -2.4, speed: 0.38, body: '#FFF4DC', spot: '#F0A848', phase: 5.2 },
     ];
-    this.birds = Array.from({ length: 4 }, (_, i) => ({
-      x: 40 + i * 28,
-      y: 70 + i * 18,
-      z: 65 + (i % 2) * 14,
-      vx: 14 + (i % 3) * 3,
-      vy: 4 + (i % 2) * 2,
-      phase: i * 1.4,
+    this.birds = Array.from({ length: 5 }, (_, i) => ({
+      x: -180 + i * 90,
+      y: 65 + i * 24,
+      z: 62 + (i % 2) * 16,
+      vx: 14 + (i % 3) * 3.5,
+      vy: 3.5 + (i % 2) * 2,
+      phase: i * 1.3,
     }));
   }
 
@@ -265,7 +269,6 @@ export class IslandEngine {
     window.removeEventListener('pointermove', this.handlePointerMove);
     window.removeEventListener('pointerup', this.handlePointerUp);
     this.displayCanvas.removeEventListener('wheel', this.handleWheel);
-    if (this.saveTimer) window.clearTimeout(this.saveTimer);
   }
 
   private handleResize = () => this.resize();
@@ -276,38 +279,10 @@ export class IslandEngine {
     this.displayCanvas.width = w;
     this.displayCanvas.height = h;
     this.displayCtx.imageSmoothingEnabled = false;
-    // +2 art-pixel margin enables smooth sub-pixel remainder on the final blit
     this.buffer.width = Math.max(120, Math.ceil(w / this.zoom) + 2);
     this.buffer.height = Math.max(80, Math.ceil(h / this.zoom) + 2);
     this.ctx.imageSmoothingEnabled = false;
     this.skyDirty = true;
-  }
-
-  // Public setters driven by React UI (no game-loop React re-renders)
-  setTool(toolId: string | null) {
-    this.activeTool = toolId;
-    if (toolId) this.eraser = false;
-    this.variant = 0;
-  }
-
-  setEraser(on: boolean) {
-    this.eraser = on;
-    if (on) this.activeTool = null;
-  }
-
-  rotate() {
-    this.facing = (this.facing + 1) % 2;
-    islandAudio.playUi();
-  }
-
-  cycleVariant() {
-    const def = this.activeTool ? ITEM_MAP[this.activeTool] : null;
-    if (def && def.variants > 1) {
-      this.variant = (this.variant + 1) % def.variants;
-    } else {
-      this.variant = (this.variant + 1) % 3;
-    }
-    islandAudio.playUi();
   }
 
   setZoom(next: number) {
@@ -321,347 +296,105 @@ export class IslandEngine {
     return this.zoom;
   }
 
-  setTimeOfDay(t: TimeOfDay) {
-    if (this.timeOfDay === t) return;
-    this.timeOfDay = t;
+  setScene(time: TimeOfDay, season: Season, weather: Weather) {
+    const prevSnow = this.season === 'winter' || this.weather === 'snow';
+    const prevRain = this.weather === 'rain';
+    const terrainChanged =
+      this.season !== season ||
+      this.timeOfDay !== time ||
+      prevSnow !== (season === 'winter' || weather === 'snow') ||
+      prevRain !== (weather === 'rain');
+    this.timeOfDay = time;
+    this.season = season;
+    this.weather = weather;
     this.skyDirty = true;
+    if (terrainChanged) this.terrainDirty = true;
+    islandAudio.setScene(weather, time);
     islandAudio.playUi();
+  }
+
+  setTimeOfDay(t: TimeOfDay) {
+    this.setScene(t, this.season, this.weather);
   }
 
   setSeason(s: Season) {
-    if (this.season === s) return;
-    this.season = s;
-    this.terrainDirty = true;
-    islandAudio.playUi();
+    this.setScene(this.timeOfDay, s, this.weather);
   }
 
   setWeather(w: Weather) {
-    if (this.weather === w) return;
-    const prevSnow = this.weather === 'snow';
-    const prevRain = this.weather === 'rain';
-    this.weather = w;
-    if (prevSnow !== (w === 'snow') || prevRain !== (w === 'rain')) {
-      this.terrainDirty = true;
-    }
-    this.skyDirty = true;
-    islandAudio.playUi();
-  }
-
-  undo() {
-    const prev = this.undoStack.pop();
-    if (!prev) return;
-    this.redoStack.push(cloneWorld(this.world));
-    this.world = prev;
-    this.terrainDirty = true;
-    this.objectsDirty = true;
-    this.scheduleSave();
-    this.notifyHistory();
-    islandAudio.playErase();
-  }
-
-  redo() {
-    const next = this.redoStack.pop();
-    if (!next) return;
-    this.undoStack.push(cloneWorld(this.world));
-    this.world = next;
-    this.terrainDirty = true;
-    this.objectsDirty = true;
-    this.scheduleSave();
-    this.notifyHistory();
-    islandAudio.playPlace();
-  }
-
-  resetWorld() {
-    this.pushUndo();
-    this.world = createInitialWorld();
-    this.terrainDirty = true;
-    this.objectsDirty = true;
-    clearSavedWorld();
-    this.notifyHistory();
-    islandAudio.playUi();
+    this.setScene(this.timeOfDay, this.season, w);
   }
 
   captureScreenshot() {
     const url = this.displayCanvas.toDataURL('image/png');
     const a = document.createElement('a');
     a.href = url;
-    a.download = `ei-gift-island-${Date.now()}.png`;
+    a.download = `ei-gift-island-${this.season}-${this.timeOfDay}.png`;
     a.click();
     islandAudio.playUi();
   }
 
-  private pushUndo() {
-    this.undoStack.push(cloneWorld(this.world));
-    if (this.undoStack.length > 40) this.undoStack.shift();
-    this.redoStack = [];
-  }
-
-  private notifyHistory() {
-    this.callbacks.onHistoryChange(
-      this.undoStack.length > 0,
-      this.redoStack.length > 0
-    );
-  }
-
-  private scheduleSave() {
-    if (this.saveTimer) window.clearTimeout(this.saveTimer);
-    this.saveTimer = window.setTimeout(() => saveWorld(this.world), 400);
-  }
-
   private handleKey = (e: KeyboardEvent) => {
-    if (e.key === 'r' || e.key === 'R') this.rotate();
-    if (e.key === 'v' || e.key === 'V') this.cycleVariant();
     if (e.key === '+' || e.key === '=') this.setZoom(this.zoom + 1);
     if (e.key === '-' || e.key === '_') this.setZoom(this.zoom - 1);
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
-      e.preventDefault();
-      if (e.shiftKey) this.redo();
-      else this.undo();
-    }
   };
 
   private handleWheel = (e: WheelEvent) => {
     e.preventDefault();
-    if (e.deltaY < 0) this.setZoom(this.zoom + 1);
-    else this.setZoom(this.zoom - 1);
+    this.setZoom(this.zoom + (e.deltaY < 0 ? 1 : -1));
   };
-
-  private screenToArt(clientX: number, clientY: number): [number, number] {
-    const rect = this.displayCanvas.getBoundingClientRect();
-    const sx = (clientX - rect.left) / this.zoom;
-    const sy = (clientY - rect.top) / this.zoom;
-    const ox = this.buffer.width / 2;
-    const oy = this.buffer.height / 2;
-    return [sx - ox + this.camX, sy - oy + this.camY];
-  }
-
-  private tileToWorld(tx: number, ty: number, elev = 0): [number, number] {
-    const wx = (tx - ty) * (TILE_W / 2);
-    const wy = (tx + ty) * (TILE_H / 2) - elev * ELEV_H;
-    return [wx, wy];
-  }
-
-  private pickTile(clientX: number, clientY: number): [number, number] | null {
-    const [ax, ay] = this.screenToArt(clientX, clientY);
-    const size = this.world.size;
-    // Iterate front-to-back so raised tiles intercept clicks accurately
-    for (let y = size - 1; y >= 0; y--) {
-      for (let x = size - 1; x >= 0; x--) {
-        const t = this.world.tiles[tileIndex(size, x, y)];
-        const [wx, wy] = this.tileToWorld(x, y, t.elev);
-        const dx = Math.abs(ax - wx);
-        const dy = Math.abs(ay - (wy + TILE_H / 2));
-        if (dx / (TILE_W / 2) + dy / (TILE_H / 2) <= 1.05) {
-          return [x, y];
-        }
-      }
-    }
-    return null;
-  }
 
   private handlePointerDown = (e: PointerEvent) => {
     this.pointerDown = true;
-    this.dragging = false;
-    this.pointerStartX = e.clientX;
-    this.pointerStartY = e.clientY;
     this.lastPointerX = e.clientX;
     this.lastPointerY = e.clientY;
-    this.hoverTile = this.pickTile(e.clientX, e.clientY);
   };
 
   private handlePointerMove = (e: PointerEvent) => {
-    this.hoverTile = this.pickTile(e.clientX, e.clientY);
     if (!this.pointerDown) return;
     const dx = e.clientX - this.lastPointerX;
     const dy = e.clientY - this.lastPointerY;
-    if (Math.hypot(e.clientX - this.pointerStartX, e.clientY - this.pointerStartY) > 5) {
-      this.dragging = true;
-    }
-    if (this.dragging) {
-      this.camX = Math.max(-240, Math.min(240, this.camX - dx / this.zoom));
-      this.camY = Math.max(96, Math.min(340, this.camY - dy / this.zoom));
-    }
+    this.camX = Math.max(-220, Math.min(220, this.camX - dx / this.zoom));
+    this.camY = Math.max(96, Math.min(340, this.camY - dy / this.zoom));
     this.lastPointerX = e.clientX;
     this.lastPointerY = e.clientY;
   };
 
-  private handlePointerUp = (e: PointerEvent) => {
-    const wasClick = this.pointerDown && !this.dragging;
+  private handlePointerUp = () => {
     this.pointerDown = false;
-    this.dragging = false;
-    if (!wasClick) return;
-    const tile = this.pickTile(e.clientX, e.clientY);
-    if (!tile) return;
-    this.applyAction(tile[0], tile[1]);
   };
 
-  private canPlace(tx: number, ty: number, toolId: string): boolean {
-    const t = this.world.tiles[tileIndex(this.world.size, tx, ty)];
-    if (!t) return false;
-    if (toolId === 'bridge') return t.ground === 'water';
-    const def = ITEM_MAP[toolId];
-    if (!def) return false;
-    if (def.kind === 'terrain') return true;
-    if (def.kind === 'path') return t.ground !== 'water';
-    return t.ground !== 'water';
+  private tileToWorld(tx: number, ty: number, elev = 0): [number, number] {
+    return [(tx - ty) * (TILE_W / 2), (tx + ty) * (TILE_H / 2) - elev * ELEV_H];
   }
 
-  private applyAction(tx: number, ty: number) {
-    const size = this.world.size;
-    const idx = tileIndex(size, tx, ty);
-    const tile = this.world.tiles[idx];
-    if (!tile) return;
-
-    if (this.eraser) {
-      const hitIdx = this.world.objects.findIndex(
-        (o) => o.tx === tx && o.ty === ty
-      );
-      if (hitIdx >= 0) {
-        this.pushUndo();
-        this.world.objects.splice(hitIdx, 1);
-        this.objectsDirty = true;
-        this.spawnDust(tx, ty, tile.elev);
-        this.scheduleSave();
-        this.notifyHistory();
-        islandAudio.playErase();
-      } else if (tile.path !== 'none') {
-        this.pushUndo();
-        tile.path = 'none';
-        this.terrainDirty = true;
-        this.scheduleSave();
-        this.notifyHistory();
-        islandAudio.playErase();
-      }
-      return;
-    }
-
-    if (!this.activeTool) return;
-    const def = ITEM_MAP[this.activeTool];
-    if (!def) return;
-
-    if (def.kind === 'terrain') {
-      this.pushUndo();
-      if (def.id === 'ter_raise') {
-        tile.ground = tile.ground === 'water' ? 'grass' : tile.ground;
-        tile.elev = Math.min(4, tile.elev + 1);
-      } else if (def.id === 'ter_lower') {
-        tile.elev = Math.max(0, tile.elev - 1);
-        if (tile.elev === 0) {
-          tile.ground = 'water';
-          tile.path = 'none';
-        }
-      } else if (def.id === 'ter_water') {
-        tile.ground = 'water';
-        tile.elev = 0;
-        tile.path = 'none';
-      } else if (def.id === 'ter_sand') {
-        tile.ground = 'sand';
-        tile.elev = Math.max(1, tile.elev);
-      } else if (def.id === 'ter_grass') {
-        tile.ground = 'grass';
-        tile.elev = Math.max(1, tile.elev);
-      }
-      this.terrainDirty = true;
-      this.spawnDust(tx, ty, tile.elev);
-      this.scheduleSave();
-      this.notifyHistory();
-      islandAudio.playPlace();
-      return;
-    }
-
-    if (def.kind === 'path') {
-      if (tile.ground === 'water') return;
-      this.pushUndo();
-      tile.path =
-        def.id === 'path_stone'
-          ? 'stone'
-          : def.id === 'path_dirt'
-          ? 'dirt'
-          : def.id === 'path_gravel'
-          ? 'gravel'
-          : def.id === 'paddy'
-          ? 'paddy'
-          : 'none';
-      this.terrainDirty = true;
-      this.spawnDust(tx, ty, tile.elev);
-      this.scheduleSave();
-      this.notifyHistory();
-      islandAudio.playPlace();
-      return;
-    }
-
-    if (!this.canPlace(tx, ty, def.id)) return;
-    this.pushUndo();
-    // Replace any existing object on the exact same tile
-    this.world.objects = this.world.objects.filter(
-      (o) => !(o.tx === tx && o.ty === ty)
-    );
-    const uid = nextUid();
-    this.world.objects.push({
-      uid,
-      id: def.id,
-      tx,
-      ty,
-      variant: this.variant % def.variants,
-      facing: def.hasFacings ? this.facing : 0,
-    });
-    this.popEnds.set(uid, this.elapsed + 0.22);
-    this.objectsDirty = true;
-    this.spawnDust(tx, ty, tile.elev);
-    this.scheduleSave();
-    this.notifyHistory();
-    islandAudio.playPlace();
-  }
-
-  private spawnDust(tx: number, ty: number, elev: number) {
-    const [wx, wy] = this.tileToWorld(tx, ty, elev);
-    for (let i = 0; i < 6; i++) {
-      this.particles.push({
-        x: wx + (Math.random() - 0.5) * 14,
-        y: wy + TILE_H / 2 + (Math.random() - 0.5) * 6,
-        z: 1,
-        vx: (Math.random() - 0.5) * 20,
-        vy: (Math.random() - 0.5) * 8,
-        vz: 14 + Math.random() * 14,
-        life: 0,
-        maxLife: 0.45 + Math.random() * 0.25,
-        kind: 'dust',
-        color: '#EDE4D3',
-        phase: Math.random() * 6,
-        depth: 1,
-      });
-    }
-  }
-
-  private updateParticles(dt: number) {
+  private updateAmbient(dt: number) {
     const isRain = this.weather === 'rain';
     const isSnow = this.weather === 'snow' || this.season === 'winter';
     const isWindy = this.weather === 'windy';
-    const wind = isWindy ? 30 : isRain ? -24 : 11;
+    const wind = isWindy ? 32 : isRain ? -24 : 11;
 
-    // Gentle tea house chimney smoke puffs
+    // Gentle farmhouse chimney smoke puffs
     this.smokeTimer += dt;
-    if (this.smokeTimer > (isWindy ? 0.3 : 0.48)) {
+    if (this.smokeTimer > (isWindy ? 0.28 : 0.44)) {
       this.smokeTimer = 0;
       const size = this.world.size;
-      for (let i = 0; i < this.sortedObjects.length; i++) {
-        const obj = this.sortedObjects[i];
+      for (const obj of this.sortedObjects) {
         if (obj.id !== 'house') continue;
         const tile = this.world.tiles[tileIndex(size, obj.tx, obj.ty)];
         if (!tile) continue;
         const [wx, wy] = this.tileToWorld(obj.tx, obj.ty, tile.elev);
-        const cxOff = obj.facing % 2 === 1 ? -14 : 14;
         this.particles.push({
-          x: wx + cxOff,
+          x: wx + (obj.facing % 2 === 1 ? -14 : 14),
           y: wy - 33,
           z: 0,
-          vx: (isWindy ? 14 : 4) + (Math.random() - 0.5) * 3,
+          vx: (isWindy ? 15 : 4) + (Math.random() - 0.5) * 3,
           vy: -14 - Math.random() * 5,
           vz: 0,
           life: 0,
-          maxLife: 2.6 + Math.random() * 0.8,
+          maxLife: 2.8 + Math.random() * 0.8,
           kind: 'smoke',
-          color: '#E8E3DC',
+          color: '#EAE5DF',
           phase: Math.random() * Math.PI * 2,
           depth: 1,
         });
@@ -674,20 +407,18 @@ export class IslandEngine {
         this.shootingStar.life += dt;
         this.shootingStar.x += this.shootingStar.vx * dt;
         this.shootingStar.y += this.shootingStar.vy * dt;
-        if (this.shootingStar.life >= this.shootingStar.maxLife) {
-          this.shootingStar = null;
-        }
+        if (this.shootingStar.life >= this.shootingStar.maxLife) this.shootingStar = null;
       } else {
         this.nextStar -= dt;
         if (this.nextStar <= 0) {
           this.nextStar = 6 + Math.random() * 8;
           this.shootingStar = {
-            x: 0.1 + Math.random() * 0.45,
+            x: 0.08 + Math.random() * 0.45,
             y: 0.03 + Math.random() * 0.08,
-            vx: 0.34,
+            vx: 0.36,
             vy: 0.11,
             life: 0,
-            maxLife: 0.85,
+            maxLife: 0.82,
           };
         }
       }
@@ -695,34 +426,33 @@ export class IslandEngine {
       this.shootingStar = null;
     }
 
-    // Soft distant sheet lightning during heavy rainstorms
+    // Distant lightning glow during heavy rain
     if (isRain) {
       this.nextLightning -= dt;
       if (this.nextLightning <= 0) {
         this.nextLightning = 6 + Math.random() * 11;
-        this.flashAlpha = 0.24;
+        this.flashAlpha = 0.22;
       }
-      if (this.flashAlpha > 0) this.flashAlpha = Math.max(0, this.flashAlpha - dt * 1.1);
+      if (this.flashAlpha > 0) this.flashAlpha = Math.max(0, this.flashAlpha - dt * 1.15);
     } else {
       this.flashAlpha = 0;
     }
 
-    // Ambient spawns (capped for rock-solid 60 FPS)
-    const maxParticles = isRain ? 185 : isSnow ? 150 : 95;
-    if (this.particles.length < maxParticles) {
-      // Falling sakura petals or autumn maple leaves
+    const maxP = isRain ? 190 : isSnow ? 155 : 105;
+    if (this.particles.length < maxP) {
+      // Multi-depth sakura petals / autumn maple leaves that briefly settle
       if ((this.season === 'spring' || this.season === 'autumn') && !isRain) {
-        if (Math.random() < (isWindy ? 0.8 : 0.34)) {
-          const depth = Math.random() < 0.35 ? 0 : Math.random() < 0.78 ? 1 : 2;
+        if (Math.random() < (isWindy ? 0.85 : 0.38)) {
+          const depth = Math.random() < 0.32 ? 0 : Math.random() < 0.75 ? 1 : 2;
           this.particles.push({
-            x: (Math.random() - 0.5) * 440 + this.camX - (isWindy ? 70 : 0),
-            y: this.camY - 125 + Math.random() * 240,
-            z: 52 + Math.random() * 34,
-            vx: wind + Math.random() * 10,
+            x: (Math.random() - 0.5) * 460 + this.camX - (isWindy ? 75 : 0),
+            y: this.camY - 130 + Math.random() * 250,
+            z: 54 + Math.random() * 34,
+            vx: wind + Math.random() * 9,
             vy: 5 + Math.random() * 6,
-            vz: -(9 + depth * 2.5 + Math.random() * 5),
+            vz: -(8.5 + depth * 2.4 + Math.random() * 4.5),
             life: 0,
-            maxLife: 6.0,
+            maxLife: 7.0,
             kind: 'petal',
             color:
               this.season === 'spring'
@@ -734,22 +464,22 @@ export class IslandEngine {
         }
       }
 
-      // Delicate butterflies fluttering during clear spring/summer days
+      // Spring/summer daytime butterflies
       if (
         (this.season === 'spring' || this.season === 'summer') &&
         (this.timeOfDay === 'noon' || this.timeOfDay === 'dawn') &&
         !isRain &&
-        Math.random() < 0.03
+        Math.random() < 0.035
       ) {
         this.particles.push({
           x: (Math.random() - 0.5) * 200,
           y: 120 + Math.random() * 140,
-          z: 8 + Math.random() * 16,
-          vx: (Math.random() - 0.5) * 22,
+          z: 9 + Math.random() * 16,
+          vx: (Math.random() - 0.5) * 20,
           vy: (Math.random() - 0.5) * 10,
           vz: 0,
           life: 0,
-          maxLife: 4.5,
+          maxLife: 4.8,
           kind: 'butterfly',
           color: Math.random() > 0.5 ? RAMPS.paper[1] : RAMPS.sakura[3],
           phase: Math.random() * 6,
@@ -757,18 +487,18 @@ export class IslandEngine {
         });
       }
 
-      // Warm glowing fireflies at dusk/night
+      // Golden glowing fireflies at dusk & night
       if ((this.timeOfDay === 'night' || this.timeOfDay === 'dusk') && !isRain) {
-        if (Math.random() < 0.22) {
+        if (Math.random() < 0.25) {
           this.particles.push({
             x: (Math.random() - 0.5) * 260,
-            y: 110 + Math.random() * 190,
-            z: 6 + Math.random() * 22,
+            y: 110 + Math.random() * 200,
+            z: 6 + Math.random() * 24,
             vx: (Math.random() - 0.5) * 9,
             vy: (Math.random() - 0.5) * 5,
             vz: 1.5,
             life: 0,
-            maxLife: 4.5,
+            maxLife: 4.8,
             kind: 'firefly',
             color: '#FFE999',
             phase: Math.random() * Math.PI * 2,
@@ -777,7 +507,7 @@ export class IslandEngine {
         }
       }
 
-      // Layered cinematic diagonal rain streaks + splashes + pond ripples
+      // Layered diagonal rain streaks + splashes + pond/paddy ripples
       if (isRain) {
         for (let k = 0; k < 5; k++) {
           const depth = k % 3;
@@ -796,25 +526,25 @@ export class IslandEngine {
             depth,
           });
         }
-        // Extra puddle/pond concentric ripples
-        if (this.ripples.length < 28 && Math.random() < 0.55) {
-          const rx = 16.8 + Math.random() * 2.8;
-          const ry = 13.8 + Math.random() * 2.8;
-          const [wx, wy] = this.tileToWorld(rx, ry, 0);
+        if (this.ripples.length < 32 && Math.random() < 0.65) {
+          const inPaddy = Math.random() < 0.35;
+          const rx = inPaddy ? 7.3 + Math.random() * 3.4 : 16.8 + Math.random() * 2.8;
+          const ry = inPaddy ? 17.3 + Math.random() * 3.4 : 13.8 + Math.random() * 2.8;
+          const [wx, wy] = this.tileToWorld(rx, ry, inPaddy ? 1 : 0);
           this.ripples.push({
             x: wx,
             y: wy + 7,
             age: 0,
-            maxAge: 0.75 + Math.random() * 0.35,
+            maxAge: 0.72 + Math.random() * 0.32,
             color: '#D8F2EC',
           });
         }
       }
 
-      // Multi-depth drifting snowflakes (far dust, medium swaying, foreground crystals)
+      // Multi-depth snowfall with sparkling crystals
       if (isSnow) {
         for (let k = 0; k < 3; k++) {
-          if (Math.random() > 0.58) continue;
+          if (Math.random() > 0.6) continue;
           const depth = Math.random() < 0.4 ? 0 : Math.random() < 0.8 ? 1 : 2;
           this.particles.push({
             x: this.camX + (Math.random() - 0.5) * 460 - 20,
@@ -834,13 +564,11 @@ export class IslandEngine {
       }
     }
 
-    // Update particles (swap-pop for O(1) removal)
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life += dt;
       if (p.kind === 'rain' && p.z <= 0) {
-        // Spawn crisp 2-pixel ground/water splash crown on impact
-        if (this.particles.length < maxParticles + 20) {
+        if (this.particles.length < maxP + 18) {
           this.particles.push({
             x: p.x,
             y: p.y,
@@ -860,32 +588,41 @@ export class IslandEngine {
         if (i < this.particles.length) this.particles[i] = last;
         continue;
       }
+      // Petals settle gently on the ground for ~1s before fading
+      if (p.kind === 'petal' && p.z <= 0) {
+        p.z = 0;
+        p.settled = (p.settled ?? 0) + dt;
+        if (p.settled > 1.1) {
+          const last = this.particles.pop()!;
+          if (i < this.particles.length) this.particles[i] = last;
+        }
+        continue;
+      }
       if (p.life >= p.maxLife || (p.kind !== 'smoke' && p.kind !== 'butterfly' && p.z < 0)) {
         const last = this.particles.pop()!;
         if (i < this.particles.length) this.particles[i] = last;
         continue;
       }
       if (p.kind === 'butterfly') {
-        p.vx += Math.sin(this.elapsed * 4 + p.phase) * 28 * dt;
-        p.vy += Math.cos(this.elapsed * 3.1 + p.phase) * 14 * dt;
-        p.z += Math.sin(this.elapsed * 5 + p.phase) * 8 * dt;
-      }
-      if (p.kind === 'smoke') {
+        p.vx += Math.sin(this.elapsed * 4 + p.phase) * 26 * dt;
+        p.vy += Math.cos(this.elapsed * 3.1 + p.phase) * 13 * dt;
+        p.z += Math.sin(this.elapsed * 5 + p.phase) * 7 * dt;
+      } else if (p.kind === 'smoke') {
         p.x += (p.vx + Math.sin(this.elapsed * 1.5 + p.phase) * 5) * dt;
         p.y += p.vy * dt;
       } else {
         p.x +=
           p.vx * dt +
           (p.kind === 'petal' || p.kind === 'snow'
-            ? Math.sin(this.elapsed * (p.kind === 'snow' ? 1.8 : 2.5) + p.phase) * (p.depth === 2 ? 0.5 : 0.25)
+            ? Math.sin(this.elapsed * (p.kind === 'snow' ? 1.8 : 2.6) + p.phase) *
+              (p.depth === 2 ? 0.52 : 0.25)
             : 0);
         p.y += p.vy * dt;
         p.z += p.vz * dt;
-        if (p.kind === 'dust' || p.kind === 'splash') p.vz -= 52 * dt;
+        if (p.kind === 'splash') p.vz -= 52 * dt;
       }
     }
 
-    // Update concentric pond ripples
     for (let i = this.ripples.length - 1; i >= 0; i--) {
       this.ripples[i].age += dt;
       if (this.ripples[i].age >= this.ripples[i].maxAge) {
@@ -894,46 +631,34 @@ export class IslandEngine {
       }
     }
 
-    // Gentle koi swimming inside the pond + subtle trail ripples
+    // Smooth steering koi animation with trailing ripple rings
     for (const k of this.kois) {
-      k.ang += Math.sin(this.elapsed * 0.9 + k.speed * 10) * dt * 0.6;
+      k.ang += Math.sin(this.elapsed * 0.95 + k.phase) * dt * 0.72;
       const nx = k.x + Math.cos(k.ang) * k.speed * dt;
       const ny = k.y + Math.sin(k.ang) * k.speed * dt;
-      if (Math.hypot((nx - 18.2) / 1.2, (ny - 15.2) / 0.95) < 1.45) {
+      if (Math.hypot((nx - 18.2) / 1.2, (ny - 15.2) / 0.95) < 1.48) {
         k.x = nx;
         k.y = ny;
       } else {
-        k.ang += Math.PI * 0.65;
+        k.ang += Math.PI * 0.58;
       }
-      if (Math.random() < 0.014 && this.ripples.length < 28) {
+      if (Math.random() < 0.015 && this.ripples.length < 32) {
         const [kx, ky] = this.tileToWorld(k.x, k.y, 0);
-        this.ripples.push({
-          x: kx,
-          y: ky + 7,
-          age: 0,
-          maxAge: 0.95,
-          color: RAMPS.water[4],
-        });
+        this.ripples.push({ x: kx, y: ky + 7, age: 0, maxAge: 1.0, color: RAMPS.water[4] });
       }
     }
 
-    // Birds drifting across the sky
     for (const b of this.birds) {
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       if (b.x > 260) {
         b.x = -260;
-        b.y = 80 + Math.random() * 140;
+        b.y = 75 + Math.random() * 145;
       }
     }
   }
 
-  private drawDiamondTo(
-    c: CanvasRenderingContext2D,
-    wx: number,
-    wy: number,
-    color: string
-  ) {
+  private drawDiamondTo(c: CanvasRenderingContext2D, wx: number, wy: number, color: string) {
     c.fillStyle = color;
     const x = Math.round(wx);
     const y = Math.round(wy);
@@ -964,20 +689,16 @@ export class IslandEngine {
         const topY = y + TILE_H / 2 + Math.floor(((dx + TILE_W / 2) * (TILE_H / 2)) / (TILE_W / 2));
         c.fillStyle = leftCol;
         c.fillRect(x + dx, topY, 1, leftH);
-        // Subtle horizontal earth strata band
         if (leftH >= 7) {
           c.fillStyle = strataL;
           c.fillRect(x + dx, topY + 4, 1, 2);
         }
-        // Grass/sand overhanging lip
         c.fillStyle = lipCol;
         c.fillRect(x + dx, topY, 1, Math.min(2, leftH));
-        // Darker contact line where cliff meets lower tile/water
         c.fillStyle = baseContact;
         c.fillRect(x + dx, topY + leftH - 1, 1, 1);
       }
     }
-
     if (rightH > 0) {
       for (let dx = 0; dx < TILE_W / 2; dx++) {
         const topY = y + TILE_H - Math.floor((dx * (TILE_H / 2)) / (TILE_W / 2));
@@ -995,7 +716,6 @@ export class IslandEngine {
     }
   }
 
-  /** Pre-bake Bayer-dithered sky gradient, sun/crescent moon, horizon mountains & diagonal light wash */
   private bakeSkyAndLight() {
     const bw = this.buffer.width;
     const bh = this.buffer.height;
@@ -1020,7 +740,7 @@ export class IslandEngine {
       }
     }
 
-    // 2. Crisp pixel sun or crescent moon with Bayer-dithered halo
+    // 2. Pixel sun or crescent moon with radial Bayer-dithered halo
     const sunX = Math.round(bw * grade.sunFracX);
     const sunY = Math.round(bh * grade.sunFracY);
     const sunR = this.timeOfDay === 'noon' ? 9 : 11;
@@ -1029,9 +749,7 @@ export class IslandEngine {
       for (let x = Math.max(0, sunX - haloR); x < Math.min(bw, sunX + haloR); x++) {
         const d = Math.hypot(x - sunX, y - sunY);
         if (d <= sunR) {
-          if (grade.crescent && Math.hypot(x - (sunX - 4), y - (sunY - 1)) <= sunR - 1) {
-            continue;
-          }
+          if (grade.crescent && Math.hypot(x - (sunX - 4), y - (sunY - 1)) <= sunR - 1) continue;
           c.fillStyle = grade.sunColor;
           c.fillRect(x, y, 1, 1);
         } else if (d <= haloR) {
@@ -1044,7 +762,7 @@ export class IslandEngine {
       }
     }
 
-    // 3. Soft pixel-art distant clouds drifting above the horizon
+    // 3. Soft horizon clouds
     const cloudCol = this.timeOfDay === 'night' ? '#2A3F68' : grade.horizonBand;
     for (const [cxF, cyF, rw, rh] of [
       [0.34, 0.13, 18, 4],
@@ -1060,7 +778,7 @@ export class IslandEngine {
       }
     }
 
-    // 4. Distant Japanese archipelago mountain silhouette along horizon
+    // 4. Distant Japanese archipelago mountain silhouette
     c.fillStyle = grade.horizonMountain;
     for (let x = 0; x < bw; x++) {
       const ridge =
@@ -1071,7 +789,7 @@ export class IslandEngine {
       c.fillRect(x, horizonY - h, 1, h);
     }
 
-    // 5. Seamless ocean base gradient below horizon (horizonBand -> oceanDeep)
+    // 5. Seamless ocean base fade below horizon
     const oceanFadeH = Math.round(bh * 0.14);
     for (let y = horizonY; y < bh; y++) {
       const d = y - horizonY;
@@ -1088,7 +806,7 @@ export class IslandEngine {
       }
     }
 
-    // 6. Sun/moon shimmer reflection path on the distant ocean
+    // 6. Sun/moon shimmer reflection path on the distant sea
     for (let dy = 2; dy < Math.min(28, bh - horizonY); dy += 2) {
       const spread = 6 + Math.floor(dy * 0.55);
       const y = horizonY + dy;
@@ -1098,7 +816,7 @@ export class IslandEngine {
       }
     }
 
-    // 7. Pre-bake diagonal light wash + subtle crepuscular sunbeams + cinematic vignette
+    // 7. Diagonal light wash, soft atmospheric horizon mist & cinematic vignette
     this.lightCanvas.width = bw;
     this.lightCanvas.height = bh;
     const lc = this.lightCanvas.getContext('2d')!;
@@ -1110,43 +828,26 @@ export class IslandEngine {
     lc.fillStyle = grad;
     lc.fillRect(0, 0, bw, bh);
 
-    // Subtle slanting sunbeams on clear dawn/noon/dusk skies
-    if (this.weather !== 'rain' && this.weather !== 'snow' && this.timeOfDay !== 'night') {
-      lc.save();
-      lc.fillStyle = grade.sunColor;
-      lc.globalAlpha = this.timeOfDay === 'dusk' ? 0.065 : this.timeOfDay === 'dawn' ? 0.055 : 0.04;
-      for (const offset of [-30, 28, 92]) {
-        lc.beginPath();
-        lc.moveTo(sunX + offset, 0);
-        lc.lineTo(sunX + offset + 22, 0);
-        lc.lineTo(sunX + offset + 135, bh);
-        lc.lineTo(sunX + offset + 95, bh);
-        lc.closePath();
-        lc.fill();
-      }
-      lc.restore();
-    }
-
-    // Soft atmospheric mist band right above/below the distant horizon
-    lc.globalAlpha = this.weather === 'rain' ? 0.24 : this.weather === 'snow' ? 0.22 : 0.1;
-    const mist = lc.createLinearGradient(0, horizonY - 12, 0, horizonY + 26);
+    // Horizon mist band
+    lc.globalAlpha = this.weather === 'rain' ? 0.24 : this.weather === 'snow' ? 0.22 : 0.11;
+    const mist = lc.createLinearGradient(0, horizonY - 12, 0, horizonY + 28);
     mist.addColorStop(0, 'rgba(255,255,255,0)');
     mist.addColorStop(0.48, this.weather === 'rain' ? '#95AEC2' : this.weather === 'snow' ? '#DCE6F2' : grade.horizonBand);
     mist.addColorStop(1, 'rgba(255,255,255,0)');
     lc.fillStyle = mist;
-    lc.fillRect(0, horizonY - 12, bw, 38);
+    lc.fillRect(0, horizonY - 12, bw, 40);
 
-    // Cinematic subtle dark radial vignette framing the diorama
+    // Cinematic radial vignette framing the diorama
     const vig = lc.createRadialGradient(
       bw / 2,
       bh * 0.52,
-      Math.min(bw, bh) * 0.34,
+      Math.min(bw, bh) * 0.32,
       bw / 2,
       bh * 0.52,
-      Math.hypot(bw, bh) * 0.56
+      Math.hypot(bw, bh) * 0.58
     );
     vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, this.timeOfDay === 'night' ? 'rgba(4,7,18,0.42)' : 'rgba(12,18,28,0.22)');
+    vig.addColorStop(1, this.timeOfDay === 'night' ? 'rgba(4,7,18,0.48)' : 'rgba(12,18,28,0.24)');
     lc.globalAlpha = 1;
     lc.fillStyle = vig;
     lc.fillRect(0, 0, bw, bh);
@@ -1154,7 +855,6 @@ export class IslandEngine {
     this.skyDirty = false;
   }
 
-  /** Pre-bake static terrain, terraced cliffs, strata, AO contact edges & Bayer-dithered ocean bands */
   private bakeTerrain() {
     const size = this.world.size;
     const c = this.terrainCanvas.getContext('2d')!;
@@ -1165,7 +865,6 @@ export class IslandEngine {
     const isRain = this.weather === 'rain';
     const grass = getGrassRamp(isSnow ? 'winter' : this.season);
 
-    // Compute exact BFS distance from land for every water tile -> seamless depth bands
     const waterDist = new Int16Array(size * size);
     const queue: number[] = [];
     for (let i = 0; i < size * size; i++) {
@@ -1199,7 +898,9 @@ export class IslandEngine {
     }
 
     this.shimmerTiles = [];
-    this.animTiles = [];
+    this.pondTiles = [];
+    this.grassTufts = [];
+    this.paddyClumps = [];
 
     c.save();
     c.translate(this.terrainOriginX, this.terrainOriginY);
@@ -1213,13 +914,10 @@ export class IslandEngine {
         if (t.ground === 'water') {
           const d = waterDist[idx];
           const isPond = Math.hypot((x - 18.2) / 1.35, (y - 15.2) / 1.15) < 2.5;
-          if (d >= 4 && !isPond) continue; // blends invisibly into oceanDeep sky backdrop
+          if (d >= 4 && !isPond) continue;
 
-          // Solid teal inside the koi pond; Bayer-dithered fade only on outer ocean
-          const col =
-            d === 1
-              ? RAMPS.water[2]
-              : RAMPS.water[1];
+          // Deep refractive pond/stream bed tinted by shore depth
+          const col = d === 1 ? RAMPS.water[2] : RAMPS.water[1];
 
           if (d >= 2 && !isPond) {
             const density = d === 2 ? 0.78 : 0.34;
@@ -1238,13 +936,16 @@ export class IslandEngine {
             this.drawDiamondTo(c, wx, wy, col);
           }
 
+          if (isPond || (x === 15 && y >= 10 && y <= 14)) {
+            this.pondTiles.push([x, y, wx, wy]);
+          }
           if (d === 1 || (d <= 2 && (x + y) % 2 === 0)) {
             this.shimmerTiles.push([x, y, wx, wy, d === 1]);
           }
           continue;
         }
 
-        // Neighbor-aware cliff heights (no floating skirts!)
+        // Neighbor-aware cliff heights with earth strata & overhanging rims
         const fl = y + 1 < size ? this.world.tiles[tileIndex(size, x, y + 1)] : null;
         const fr = x + 1 < size ? this.world.tiles[tileIndex(size, x + 1, y)] : null;
         const leftElev = fl ? fl.elev : 0;
@@ -1252,35 +953,21 @@ export class IslandEngine {
         const leftDrop = t.elev > leftElev ? (t.elev - leftElev) * ELEV_H + (leftElev === 0 ? 2 : 0) : 0;
         const rightDrop = t.elev > rightElev ? (t.elev - rightElev) * ELEV_H + (rightElev === 0 ? 2 : 0) : 0;
 
-        const leftCol = t.ground === 'sand' ? RAMPS.sand[1] : RAMPS.earth[2];
-        const rightCol = t.ground === 'sand' ? RAMPS.sand[0] : RAMPS.earth[1];
-        const strataL = t.ground === 'sand' ? RAMPS.sand[0] : RAMPS.earth[1];
-        const strataR = t.ground === 'sand' ? '#805D3F' : RAMPS.earth[0];
-        const lipCol =
-          t.ground === 'sand'
-            ? isSnow ? RAMPS.snow[2] : RAMPS.sand[2]
-            : isSnow
-            ? RAMPS.snow[2]
-            : grass[1];
-        const baseContact = t.elev === 1 && (leftElev === 0 || rightElev === 0)
-          ? RAMPS.water[0]
-          : RAMPS.earth[0];
-
         this.drawTileSideFaces(
           c,
           wx,
           wy,
           leftDrop,
           rightDrop,
-          leftCol,
-          rightCol,
-          lipCol,
-          strataL,
-          strataR,
-          baseContact
+          t.ground === 'sand' ? RAMPS.sand[1] : RAMPS.earth[2],
+          t.ground === 'sand' ? RAMPS.sand[0] : RAMPS.earth[1],
+          t.ground === 'sand' ? (isSnow ? RAMPS.snow[2] : RAMPS.sand[2]) : isSnow ? RAMPS.snow[2] : grass[1],
+          t.ground === 'sand' ? RAMPS.sand[0] : RAMPS.earth[1],
+          t.ground === 'sand' ? '#805D3F' : RAMPS.earth[0],
+          t.elev === 1 && (leftElev === 0 || rightElev === 0) ? RAMPS.water[0] : RAMPS.earth[0]
         );
 
-        // Top tile surface: continuous pixel-space meadow (zero diamond tile seams!)
+        // Continuous world-space organic meadow (zero diamond tile grid!)
         if (t.ground === 'grass' && t.path === 'none') {
           const ix = Math.round(wx);
           const iy = Math.round(wy);
@@ -1289,36 +976,67 @@ export class IslandEngine {
             const py = iy + dy;
             for (let dx = -half; dx < half; dx++) {
               const px = ix + dx;
-              // Smooth world-space organic meadow contour (continuous across tile seams!)
               const n =
                 Math.sin(px * 0.042 + Math.cos(py * 0.055) * 1.4) *
-                Math.cos(py * 0.068 - Math.sin(px * 0.036) * 1.1) +
+                  Math.cos(py * 0.068 - Math.sin(px * 0.036) * 1.1) +
                 Math.sin((px + py) * 0.025) * 0.35;
-              const dith = bayerThreshold(px, py) * 0.28 - 0.14;
-              const val = n + dith;
-              c.fillStyle =
-                val > 0.42
-                  ? grass[3]
-                  : val < -0.46
-                  ? grass[1]
-                  : grass[2];
+              const val = n + bayerThreshold(px, py) * 0.28 - 0.14;
+              c.fillStyle = val > 0.42 ? grass[3] : val < -0.46 ? grass[1] : grass[2];
               c.fillRect(px, py, 1, 1);
             }
           }
+        } else if (t.path === 'paddy') {
+          // --- REDESIGNED FLOODED TERRACED RICE PADDY (bund dikes + sky-mirroring water + organic rice rows) ---
+          const waterCol =
+            isSnow
+              ? '#8DA4BC'
+              : this.timeOfDay === 'dawn'
+              ? '#7C8598'
+              : this.timeOfDay === 'dusk'
+              ? '#746880'
+              : this.timeOfDay === 'night'
+              ? '#1C3552'
+              : getPaddyColor(this.season, 0);
+
+          this.drawDiamondTo(c, wx, wy, waterCol);
+
+          // Sky-reflection sheen & instanced organic rice clusters (bund dikes drawn in pass 2)
+          const ix = Math.round(wx);
+          const iy = Math.round(wy);
+          c.fillStyle = isSnow ? RAMPS.snow[2] : this.timeOfDay === 'dusk' ? '#C48A7C' : '#6FAEC2';
+          c.globalAlpha = 0.26;
+          for (let dy = 3; dy < TILE_H - 3; dy += 4) {
+            const half = dy < TILE_H / 2 ? dy * 2 - 2 : (TILE_H - dy) * 2 - 2;
+            if (half > 2) c.fillRect(ix - half + 2, iy + dy, half * 2 - 4, 1);
+          }
+          c.globalAlpha = 1;
+
+          // Instanced organic rice plant clusters offset irregularly (never stiff grid!)
+          for (let ci = 0; ci < 7; ci++) {
+            const h1 = hashP(x * 13 + ci * 7, y * 17 + ci * 5);
+            const h2 = hashP(y * 19 + ci * 11, x * 23 + ci * 3);
+            const ox = (h1 - 0.5) * 18;
+            const oy = (h2 - 0.5) * 8;
+            if (Math.abs(ox) / 14 + Math.abs(oy) / 7 <= 0.85) {
+              this.paddyClumps.push({
+                wx: wx + ox,
+                wy: wy + 7 + oy,
+                tx: x,
+                ty: y,
+                phase: h1 * Math.PI * 2,
+                tall: h2 > 0.5 ? 5 : 4,
+              });
+            }
+          }
         } else {
-          let topCol =
+          const topCol =
             t.ground === 'sand'
               ? isSnow ? RAMPS.snow[2] : RAMPS.sand[2]
               : t.path === 'stone'
               ? RAMPS.stone[2]
-              : t.path === 'dirt'
-              ? RAMPS.sand[0]
-              : t.path === 'gravel'
-              ? RAMPS.stone[2]
-              : getPaddyColor(isSnow ? 'winter' : this.season, 0);
+              : RAMPS.sand[0];
           this.drawDiamondTo(c, wx, wy, topCol);
 
-          // Soft pixel-space texture variation inside sand so beach edges look natural
           if (t.ground === 'sand') {
             const ix = Math.round(wx);
             const iy = Math.round(wy);
@@ -1328,8 +1046,7 @@ export class IslandEngine {
               const py = iy + dy;
               for (let dx = -half; dx < half; dx++) {
                 const px = ix + dx;
-                const n = Math.sin(px * 0.09) * Math.cos(py * 0.11);
-                if (n + bayerThreshold(px, py) * 0.2 > 0.48) {
+                if (Math.sin(px * 0.09) * Math.cos(py * 0.11) + bayerThreshold(px, py) * 0.2 > 0.48) {
                   c.fillRect(px, py, 1, 1);
                 }
               }
@@ -1337,16 +1054,16 @@ export class IslandEngine {
           }
         }
 
-        // Subtle sunlit rim highlight on raised cliff top-left edge
+        // Raised cliff sunlit rim highlight
         if (leftElev < t.elev) {
-          c.fillStyle = t.ground === 'sand' ? '#F5DEB0' : grass[4];
+          c.fillStyle = t.ground === 'sand' ? '#F5DEB0' : isSnow ? RAMPS.snow[2] : grass[4];
           for (let dx = -TILE_W / 2 + 2; dx < 0; dx += 2) {
             const ey = wy + TILE_H / 2 + Math.floor(((dx + TILE_W / 2) * (TILE_H / 2)) / (TILE_W / 2)) - 1;
             c.fillRect(Math.round(wx + dx), Math.round(ey), 2, 1);
           }
         }
 
-        // Stone path joints, wet rain puddles, sand pebbles, moss & blossoms
+        // Instanced PBR stone pavers, puddles, pebbles & wild meadow dots
         if (t.path === 'stone') {
           c.fillStyle = RAMPS.stone[1];
           c.fillRect(Math.round(wx - 4), Math.round(wy + 5), 2, 1);
@@ -1355,10 +1072,10 @@ export class IslandEngine {
           c.fillStyle = isSnow ? RAMPS.snow[2] : RAMPS.stone[3];
           c.fillRect(Math.round(wx - 5), Math.round(wy + 4), 2, 1);
           c.fillRect(Math.round(wx + 3), Math.round(wy + 7), 2, 1);
-          if (isRain && t.seed > 0.62) {
+          if (isRain && t.seed > 0.58) {
             c.fillStyle = RAMPS.water[2];
-            c.fillRect(Math.round(wx - 3), Math.round(wy + 8), 5, 2);
-            c.fillStyle = RAMPS.water[3];
+            c.fillRect(Math.round(wx - 3), Math.round(wy + 8), 6, 2);
+            c.fillStyle = '#D4EFF5';
             c.fillRect(Math.round(wx - 2), Math.round(wy + 8), 2, 1);
           }
         } else if (t.ground === 'sand' && t.seed > 0.72) {
@@ -1367,47 +1084,93 @@ export class IslandEngine {
           c.fillRect(Math.round(wx + 4), Math.round(wy + 9), 1, 1);
           c.fillStyle = '#F7E7C8';
           c.fillRect(Math.round(wx + 1), Math.round(wy + 6), 1, 1);
-        } else if (t.path === 'paddy') {
-          this.animTiles.push([x, y, wx, wy, 'paddy', getPaddyColor(isSnow ? 'winter' : this.season, 2)]);
         } else if (t.ground === 'grass' && t.path === 'none') {
           if (isRain && t.seed > 0.85) {
             c.fillStyle = RAMPS.water[1];
             c.fillRect(Math.round(wx - 4), Math.round(wy + 7), 6, 3);
             c.fillStyle = RAMPS.water[3];
             c.fillRect(Math.round(wx - 2), Math.round(wy + 8), 2, 1);
-          } else if (t.seed > 0.72) {
-            this.animTiles.push([x, y, wx, wy, 'grass', isSnow ? RAMPS.snow[2] : grass[4]]);
-          } else if (!isSnow && t.seed < 0.08) {
-            // Tiny wild daisy / sakura petal accent dots on open meadow
-            c.fillStyle = this.season === 'spring' ? RAMPS.sakura[3] : this.season === 'autumn' ? RAMPS.maple[3] : RAMPS.paper[1];
+          } else if (t.seed > 0.7) {
+            this.grassTufts.push([x, y, wx, wy, isSnow ? RAMPS.snow[2] : grass[4]]);
+          } else if (!isSnow && t.seed < 0.09) {
+            c.fillStyle =
+              this.season === 'spring'
+                ? RAMPS.sakura[3]
+                : this.season === 'autumn'
+                ? RAMPS.maple[3]
+                : RAMPS.paper[1];
             c.fillRect(Math.round(wx - 2), Math.round(wy + 7), 1, 1);
             c.fillRect(Math.round(wx + 3), Math.round(wy + 9), 1, 1);
           }
         }
 
-        // Subtle AO strip where a taller terrace stands directly behind-left
+        // Subtle Ambient Occlusion strip along base of taller northern terraces
         const bl = y > 0 ? this.world.tiles[tileIndex(size, x, y - 1)] : null;
         if (bl && bl.elev > t.elev) {
-          c.fillStyle = 'rgba(22, 26, 44, 0.22)';
-          c.fillRect(Math.round(wx - 8), Math.round(wy + 2), 16, 2);
+          c.fillStyle = 'rgba(18, 24, 44, 0.28)';
+          c.fillRect(Math.round(wx - 9), Math.round(wy + 1), 18, 3);
         }
       }
     }
 
-    // Paint charming lily pads + lotus blooms in the koi pond
-    const lotusCoords: Array<[number, number, boolean]> = [
+    // Pass 2: Crisp 2:1 isometric rice paddy bund dikes, sluice gate & scarecrow mound
+    const bundTop = isSnow ? RAMPS.snow[2] : grass[3];
+    const bundSide = isSnow ? RAMPS.snow[1] : RAMPS.earth[2];
+    const bundAO = '#1B2D2A';
+    const drawBundEdge = (x0: number, y0: number, x1: number, y1: number, withAO: boolean) => {
+      for (let s = 0; s <= 16; s++) {
+        const px = Math.round(x0 + ((x1 - x0) * s) / 16);
+        const py = Math.round(y0 + ((y1 - y0) * s) / 16);
+        if (withAO) {
+          c.fillStyle = bundAO;
+          c.fillRect(px, py + 1, 2, 1);
+        }
+        c.fillStyle = bundSide;
+        c.fillRect(px, py - 1, 2, 2);
+        c.fillStyle = bundTop;
+        c.fillRect(px, py - 2, 2, 1);
+      }
+    };
+    for (let y = PADDY_BOUNDS.y0; y <= PADDY_BOUNDS.y1; y++) {
+      for (let x = PADDY_BOUNDS.x0; x <= PADDY_BOUNDS.x1; x++) {
+        const [wx, wy] = this.tileToWorld(x, y, 1);
+        const ix = Math.round(wx);
+        const iy = Math.round(wy);
+        if (x === PADDY_BOUNDS.x0) drawBundEdge(ix, iy, ix - 16, iy + 8, true);
+        if (y === PADDY_BOUNDS.y0) drawBundEdge(ix, iy, ix + 16, iy + 8, true);
+        if (y === PADDY_BOUNDS.y1) drawBundEdge(ix - 16, iy + 8, ix, iy + 16, false);
+        if (x === PADDY_BOUNDS.x1) drawBundEdge(ix + 16, iy + 8, ix, iy + 16, false);
+        if (y === 18) drawBundEdge(ix - 16, iy + 8, ix, iy + 16, true);
+        if (x === 8 && y <= 18) drawBundEdge(ix + 16, iy + 8, ix, iy + 16, true);
+        if (x === 9 && y === 18) {
+          c.fillStyle = bundAO;
+          c.fillRect(ix - 4, iy + 9, 9, 2);
+          c.fillStyle = bundSide;
+          c.fillRect(ix - 4, iy + 7, 8, 2);
+          c.fillStyle = bundTop;
+          c.fillRect(ix - 3, iy + 6, 6, 2);
+        }
+        if (x === PADDY_BOUNDS.x1 && y === 18) {
+          c.fillStyle = RAMPS.wood[1];
+          c.fillRect(ix + 7, iy + 8, 4, 5);
+          c.fillStyle = RAMPS.water[4];
+          c.fillRect(ix + 8, iy + 11, 2, 2);
+        }
+      }
+    }
+
+    // Charming pond lily pads + lotus blooms
+    for (const [lx, ly, bloom] of [
       [17.6, 15.0, true],
       [19.0, 15.5, false],
       [18.3, 16.0, true],
       [17.2, 15.8, false],
-    ];
-    for (const [lx, ly, bloom] of lotusCoords) {
+    ] as const) {
       const [px, py] = this.tileToWorld(lx, ly, 0);
       c.fillStyle = isSnow ? RAMPS.pine[0] : RAMPS.grass[1];
       c.fillRect(Math.round(px - 2), Math.round(py + 6), 5, 3);
       c.fillStyle = isSnow ? RAMPS.snow[2] : RAMPS.grass[3];
       c.fillRect(Math.round(px - 1), Math.round(py + 6), 3, 2);
-      // Leaf notch
       c.fillStyle = RAMPS.water[1];
       c.fillRect(Math.round(px + 2), Math.round(py + 7), 1, 1);
       if (bloom && !isSnow) {
@@ -1425,23 +1188,19 @@ export class IslandEngine {
   private renderWorld() {
     if (this.skyDirty) this.bakeSkyAndLight();
     if (this.terrainDirty) this.bakeTerrain();
-    if (this.objectsDirty) {
-      this.sortedObjects = [...this.world.objects].sort(
-        (a, b) => a.tx + a.ty - (b.tx + b.ty) || a.tx - b.tx
-      );
-      this.objectsDirty = false;
-    }
 
     const c = this.ctx;
     const bw = this.buffer.width;
     const bh = this.buffer.height;
     const grade = getTimeGrade(this.timeOfDay);
+    const isSnow = this.season === 'winter' || this.weather === 'snow';
+    const isRain = this.weather === 'rain';
 
-    // 1. Pre-baked sky, sun/moon, horizon mountains, and seamless deep ocean
+    // 1. Pre-baked Bayer sky, sun/moon, horizon mountains, and seamless ocean
     c.drawImage(this.skyCanvas, 0, 0);
 
-    // Subtle twinkling stars + night shooting star
-    if (grade.stars && this.weather !== 'rain') {
+    // 2. Twinkling stars & shooting star
+    if (grade.stars && !isRain) {
       const starMaxY = Math.round(bh * 0.2);
       c.fillStyle = '#FFF9E8';
       for (let i = 0; i < this.stars.length; i++) {
@@ -1462,22 +1221,32 @@ export class IslandEngine {
       }
     }
 
-    // Whole-pixel camera offset (fractional remainder applied in blitToScreen!)
-    const camXi = Math.floor(this.camX);
-    const camYi = Math.floor(this.camY);
-    const ox = Math.floor(bw / 2) - camXi;
-    const oy = Math.floor(bh / 2) - camYi;
+    // Whole-pixel camera offset
+    const ox = Math.floor(bw / 2) - Math.floor(this.camX);
+    const oy = Math.floor(bh / 2) - Math.floor(this.camY);
 
     c.save();
     c.translate(ox, oy);
 
-    // 2. Single drawImage for all 784 static terrain tiles, cliffs, strata & depth bands!
+    // 3. Static baked island terrain (single drawImage!)
     c.drawImage(this.terrainCanvas, -this.terrainOriginX, -this.terrainOriginY);
 
     const shimmerFrame = Math.floor(this.elapsed * 3) % 4;
-    const windPhase = this.elapsed * (this.weather === 'windy' ? 4.2 : 1.9);
+    const windPhase = this.elapsed * (this.weather === 'windy' ? 4.4 : 2.1);
 
-    // 3. Lightweight animated water shimmer & lapping shoreline foam
+    // 4. Animated refractive water caustics in the koi pond & millstream
+    c.fillStyle = this.timeOfDay === 'night' ? '#4F89A6' : RAMPS.water[3];
+    for (let i = 0; i < this.pondTiles.length; i++) {
+      const [x, y, wx, wy] = this.pondTiles[i];
+      const p1 = Math.sin(this.elapsed * 2.2 + x * 1.1 + y * 0.7);
+      const p2 = Math.cos(this.elapsed * 1.7 - x * 0.8 + y * 1.3);
+      c.globalAlpha = 0.28 + 0.14 * Math.abs(p1);
+      c.fillRect(Math.round(wx - 5 + p1 * 3), Math.round(wy + 6 + p2 * 2), 4, 1);
+      c.fillRect(Math.round(wx + 2 - p2 * 3), Math.round(wy + 9 - p1 * 1.5), 3, 1);
+    }
+    c.globalAlpha = 1;
+
+    // 5. Animated shoreline lapping foam & open-sea glints
     c.fillStyle = RAMPS.water[4];
     for (let i = 0; i < this.shimmerTiles.length; i++) {
       const [x, y, wx, wy, adjLand] = this.shimmerTiles[i];
@@ -1491,33 +1260,51 @@ export class IslandEngine {
       }
     }
 
-    // 4. Swaying rice paddy stalks & windy grass tufts
-    for (let i = 0; i < this.animTiles.length; i++) {
-      const [x, y, wx, wy, kind, col] = this.animTiles[i];
-      c.fillStyle = col;
-      if (kind === 'paddy') {
-        const sway = Math.round(Math.sin(windPhase + x * 0.6) * 0.6);
-        for (const px of [-6, -2, 2, 6]) {
-          c.fillRect(Math.round(wx + px + sway), Math.round(wy + 5), 1, 3);
-          c.fillRect(Math.round(wx + px - 1), Math.round(wy + 9), 1, 3);
-        }
-      } else {
-        // Curved 3-blade grass tuft with subtle dark root dot (never stiff straight sticks)
-        const sway = Math.sin(windPhase + x * 0.5 + y * 0.4) > 0.25 ? 1 : 0;
-        const gx = Math.round(wx);
-        const gy = Math.round(wy + 8);
-        c.fillStyle = 'rgba(20, 42, 34, 0.35)';
-        c.fillRect(gx - 1, gy + 1, 4, 1);
-        c.fillStyle = col;
-        c.fillRect(gx - 1, gy, 1, 1);
-        c.fillRect(gx - 2 + sway, gy - 1, 1, 1);
-        c.fillRect(gx + 1, gy, 1, 1);
-        c.fillRect(gx + 1 + sway, gy - 2, 1, 2);
-        c.fillRect(gx + 3, gy, 1, 1);
+    // 6. Organic waving rice paddy clumps (arched curved stalks + drooping golden autumn panicles!)
+    const paddyStem = isSnow ? RAMPS.snow[1] : this.season === 'autumn' ? '#C49A3E' : this.season === 'summer' ? '#6EA84B' : '#7CB55A';
+    const paddyTip = isSnow ? RAMPS.snow[2] : this.season === 'autumn' ? '#F5CE62' : this.season === 'summer' ? '#A4D168' : '#AEDB78';
+    const paddyRoot = isSnow ? '#5B7088' : '#26463B';
+    for (let i = 0; i < this.paddyClumps.length; i++) {
+      const pc = this.paddyClumps[i];
+      const gust = Math.sin(windPhase + pc.tx * 0.65 + pc.ty * 0.45 + pc.phase * 0.35);
+      const bend = gust > 0.35 ? 2 : gust < -0.55 ? -1 : gust > -0.1 ? 1 : 0;
+      const px = Math.round(pc.wx);
+      const py = Math.round(pc.wy);
+      // Submerged dark reflection/root dot in paddy water
+      c.fillStyle = paddyRoot;
+      c.fillRect(px - 1, py + 1, 3, 1);
+      // Multi-blade curved arching stalks
+      c.fillStyle = paddyStem;
+      c.fillRect(px - 1, py - 1, 1, 2);
+      c.fillRect(px, py - 2, 1, 3);
+      c.fillRect(px + 1, py - 1, 1, 2);
+      // Arching leafy tips & drooping grain heads
+      c.fillStyle = paddyTip;
+      c.fillRect(px - 1 + bend, py - 3, 1, 2);
+      c.fillRect(px + bend, py - pc.tall, 1, 2);
+      c.fillRect(px + 1 + bend, py - 2, 1, 1);
+      if (this.season === 'autumn' && !isSnow) {
+        c.fillRect(px + bend + 1, py - pc.tall + 1, 1, 1); // heavy golden grain droop
       }
     }
 
-    // 5. Swimming koi inside the pond + expanding rain/koi ripples
+    // 7. Curved 3-blade windy meadow grass tufts
+    for (let i = 0; i < this.grassTufts.length; i++) {
+      const [x, y, wx, wy, col] = this.grassTufts[i];
+      const sway = Math.sin(windPhase + x * 0.5 + y * 0.4) > 0.25 ? 1 : 0;
+      const gx = Math.round(wx);
+      const gy = Math.round(wy + 8);
+      c.fillStyle = 'rgba(20, 42, 34, 0.35)';
+      c.fillRect(gx - 1, gy + 1, 4, 1);
+      c.fillStyle = col;
+      c.fillRect(gx - 1, gy, 1, 1);
+      c.fillRect(gx - 2 + sway, gy - 1, 1, 1);
+      c.fillRect(gx + 1, gy, 1, 1);
+      c.fillRect(gx + 1 + sway, gy - 2, 1, 2);
+      c.fillRect(gx + 3, gy, 1, 1);
+    }
+
+    // 8. Expanding pond & paddy ripples
     for (let i = 0; i < this.ripples.length; i++) {
       const r = this.ripples[i];
       const frac = r.age / r.maxAge;
@@ -1535,25 +1322,44 @@ export class IslandEngine {
     }
     c.globalAlpha = 1;
 
+    // 9. Multi-segment refractive koi animation (shadow offset underneath + wagging tail!)
     for (const k of this.kois) {
       const [kx, ky] = this.tileToWorld(k.x, k.y, 0);
-      const dx = Math.round(Math.cos(k.ang));
-      const dy = Math.round(Math.sin(k.ang));
-      const wag = Math.sin(this.elapsed * 9 + k.speed * 20) > 0 ? 1 : -1;
-      // Koi shadow + directional head/body + animated wagging tail
-      c.fillStyle = 'rgba(10, 28, 36, 0.45)';
-      c.fillRect(Math.round(kx), Math.round(ky + 8), 3, 2);
-      c.fillStyle = k.color;
-      c.fillRect(Math.round(kx), Math.round(ky + 7), 3, 2);
-      c.fillStyle = k.color === '#FAF0DC' ? '#E85A3C' : '#FAF0DC';
-      c.fillRect(Math.round(kx + dx), Math.round(ky + 7), 1, 1);
-      c.fillStyle = k.color;
-      c.fillRect(Math.round(kx - dx * 2), Math.round(ky + 7 + (dy === 0 ? wag : 0)), 1, 1);
+      const dx = Math.cos(k.ang);
+      const dy = Math.sin(k.ang) * 0.5;
+      const wag = Math.sin(this.elapsed * 9.5 + k.phase) * 0.9;
+      // Offset submerged shadow
+      c.fillStyle = 'rgba(10, 26, 36, 0.42)';
+      c.fillRect(Math.round(kx + 1), Math.round(ky + 9), 4, 2);
+      // Tail segment (wags perpendicular to travel)
+      c.fillStyle = k.body;
+      c.fillRect(Math.round(kx - dx * 3 - dy * wag), Math.round(ky + 7 - dy * 3 + dx * wag * 0.6), 2, 1);
+      // Mid torso
+      c.fillRect(Math.round(kx - dx), Math.round(ky + 7 - dy), 2, 2);
+      // Head + contrast kohaku spot
+      c.fillRect(Math.round(kx + dx), Math.round(ky + 7 + dy), 2, 2);
+      c.fillStyle = k.spot;
+      c.fillRect(Math.round(kx), Math.round(ky + 7), 1, 1);
     }
 
-    // 6. Depth-sorted objects (cached array, no per-frame sort!)
+    // 10. Soft directional shadows + ground lantern bounce pools
+    const shOffX = this.timeOfDay === 'dawn' ? 6 : this.timeOfDay === 'dusk' ? 7 : this.timeOfDay === 'night' ? 3 : 4;
+    const shOffY = this.timeOfDay === 'noon' ? 1 : 2;
     const size = this.world.size;
-    const isSnow = this.season === 'winter' || this.weather === 'snow';
+    c.fillStyle = this.timeOfDay === 'night' ? 'rgba(6, 10, 24, 0.36)' : 'rgba(18, 28, 44, 0.24)';
+    for (let i = 0; i < this.sortedObjects.length; i++) {
+      const obj = this.sortedObjects[i];
+      const def = ITEM_MAP[obj.id];
+      if (!def || def.shadowRx <= 0) continue;
+      const tile = this.world.tiles[tileIndex(size, obj.tx, obj.ty)];
+      if (!tile) continue;
+      const [wx, wy] = this.tileToWorld(obj.tx, obj.ty, tile.elev);
+      c.beginPath();
+      c.ellipse(wx + shOffX, wy + TILE_H / 2 + shOffY, def.shadowRx, def.shadowRy, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+
+    // 11. Depth-sorted objects (space-colonized flora, grammar buildings & props)
     const lights = this.lightsBuf;
     lights.length = 0;
 
@@ -1578,70 +1384,24 @@ export class IslandEngine {
         obj.variant,
         obj.facing,
         frame,
-        isSnow
+        isSnow,
+        isRain
       );
-
-      let popOffset = 0;
-      const popEnd = this.popEnds.get(obj.uid);
-      if (popEnd !== undefined) {
-        const rem = popEnd - this.elapsed;
-        if (rem <= 0) this.popEnds.delete(obj.uid);
-        else popOffset = -Math.round(Math.sin((rem / 0.22) * Math.PI) * 4);
-      }
 
       c.drawImage(
         sp.canvas,
         Math.round(wx - sp.anchorX),
-        Math.round(wy + TILE_H / 2 - sp.anchorY + popOffset)
+        Math.round(wy + TILE_H / 2 - sp.anchorY)
       );
 
       if (grade.lightsOn && def?.emitsLight) {
         const lx = wx + (def.lightOffsetX ?? 0) * (obj.facing % 2 === 1 ? -1 : 1);
         const ly = wy + (def.lightOffsetY ?? -6);
-        lights.push([lx, ly, def.lightRadius ?? 20]);
+        lights.push([lx, ly, wy + TILE_H / 2, def.lightRadius ?? 20, def.groundBounce ?? 12]);
       }
     }
 
-    // 7. Ghost placement preview
-    if (this.hoverTile && (this.activeTool || this.eraser)) {
-      const [hx, hy] = this.hoverTile;
-      const tile = this.world.tiles[tileIndex(size, hx, hy)];
-      if (tile) {
-        const [wx, wy] = this.tileToWorld(hx, hy, tile.elev);
-        const valid = this.eraser
-          ? true
-          : this.activeTool
-          ? this.canPlace(hx, hy, this.activeTool)
-          : false;
-        c.globalAlpha = 0.55;
-        this.drawDiamondTo(c, wx, wy, valid ? '#5BD47A' : '#E05252');
-        c.globalAlpha = 1;
-
-        if (!this.eraser && this.activeTool) {
-          const def = ITEM_MAP[this.activeTool];
-          if (def && def.kind === 'prop') {
-            const sp = getSprite(
-              def.id,
-              this.season,
-              grade.lightsOn,
-              this.variant % def.variants,
-              def.hasFacings ? this.facing : 0,
-              0,
-              isSnow
-            );
-            c.globalAlpha = 0.65;
-            c.drawImage(
-              sp.canvas,
-              Math.round(wx - sp.anchorX),
-              Math.round(wy + TILE_H / 2 - sp.anchorY)
-            );
-            c.globalAlpha = 1;
-          }
-        }
-      }
-    }
-
-    // 8. Detailed multi-depth particles (rain streaks, splashes, snow crystals, smoke, butterflies, fireflies)
+    // 12. Multi-depth particles (petals, smoke, butterflies, rain, splashes, snow, fireflies)
     for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i];
       const px = Math.round(p.x);
@@ -1650,9 +1410,7 @@ export class IslandEngine {
       if (p.kind === 'rain') {
         const len = 4 + p.depth * 2;
         c.globalAlpha = p.depth === 0 ? 0.35 : p.depth === 1 ? 0.65 : 0.9;
-        for (let s = 0; s < len; s++) {
-          c.fillRect(px - (s >> 1), py + s, 1, 1);
-        }
+        for (let s = 0; s < len; s++) c.fillRect(px - (s >> 1), py + s, 1, 1);
         c.globalAlpha = 1;
       } else if (p.kind === 'splash') {
         c.globalAlpha = 1 - p.life / p.maxLife;
@@ -1661,7 +1419,6 @@ export class IslandEngine {
       } else if (p.kind === 'snow') {
         c.globalAlpha = p.depth === 0 ? 0.45 : p.depth === 1 ? 0.78 : 1;
         if (p.depth === 2) {
-          // Crisp star-crystal snowflake
           c.fillRect(px - 1, py, 3, 1);
           c.fillRect(px, py - 1, 1, 3);
         } else {
@@ -1688,22 +1445,20 @@ export class IslandEngine {
           c.fillRect(px, py, 2, 2);
           c.globalAlpha = 1;
         }
-      } else if (p.kind === 'petal') {
-        const spin = Math.floor(this.elapsed * 6 + p.phase) % 4;
-        c.fillRect(px, py, spin % 2 === 0 ? 2 : 1, spin < 2 ? 1 : 2);
       } else {
-        c.globalAlpha = 1 - p.life / p.maxLife;
-        c.fillRect(px, py, 2, 2);
+        const spin = Math.floor(this.elapsed * 6 + p.phase) % 4;
+        c.globalAlpha = p.settled ? Math.max(0, 1 - p.settled / 1.1) : 1;
+        c.fillRect(px, py, spin % 2 === 0 ? 2 : 1, spin < 2 ? 1 : 2);
         c.globalAlpha = 1;
       }
     }
 
-    // 9. Flying birds with 2-frame wing flaps + ground shadows
+    // 13. Flying birds with 2-frame wing flaps + ground shadows
     const flap = Math.floor(this.elapsed * 6) % 2;
     for (const b of this.birds) {
       const bx = Math.round(b.x);
       const by = Math.round(b.y - b.z);
-      c.fillStyle = 'rgba(20,24,38,0.28)';
+      c.fillStyle = 'rgba(20, 24, 38, 0.26)';
       c.fillRect(bx, Math.round(b.y), 3, 1);
       c.fillStyle = '#F7F1E8';
       c.fillRect(bx, by, 2, 1);
@@ -1713,7 +1468,7 @@ export class IslandEngine {
 
     c.restore();
 
-    // 10. Drifting dithered cloud shadows over the island/ocean (below horizon)
+    // 14. Drifting dithered cloud shadows (multiply blend below horizon)
     if (grade.cloudAlpha > 0) {
       c.save();
       c.beginPath();
@@ -1732,7 +1487,31 @@ export class IslandEngine {
       c.restore();
     }
 
-    // 11. Hue-shifted multiply shadow grade + weather overcast/rain tint
+    // 15. Animated volumetric sunbeams (god rays) drifting slowly from top-left sun
+    if (!isRain && !isSnow && this.timeOfDay !== 'night') {
+      c.save();
+      c.globalCompositeOperation = 'screen';
+      const swayRay = Math.sin(this.elapsed * 0.35) * 14;
+      const sunX = Math.round(bw * grade.sunFracX);
+      c.fillStyle = grade.sunColor;
+      c.globalAlpha = this.timeOfDay === 'dusk' ? 0.09 : this.timeOfDay === 'dawn' ? 0.08 : 0.055;
+      for (const [off, w] of [
+        [-28, 22],
+        [36, 30],
+        [108, 24],
+      ] as const) {
+        c.beginPath();
+        c.moveTo(sunX + off + swayRay * 0.3, 0);
+        c.lineTo(sunX + off + w + swayRay * 0.3, 0);
+        c.lineTo(sunX + off + w + 130 + swayRay, bh);
+        c.lineTo(sunX + off + 88 + swayRay, bh);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+    }
+
+    // 16. Hue-shifted multiply shadow grade + rain overcast atmosphere
     if (grade.multiplyAlpha > 0) {
       c.save();
       c.globalCompositeOperation = 'multiply';
@@ -1741,7 +1520,7 @@ export class IslandEngine {
       c.fillRect(0, 0, bw, bh);
       c.restore();
     }
-    if (this.weather === 'rain') {
+    if (isRain) {
       c.save();
       c.globalCompositeOperation = 'multiply';
       c.globalAlpha = 0.24;
@@ -1750,26 +1529,26 @@ export class IslandEngine {
       c.restore();
     }
 
-    // 12. Directional top-left sunlit -> bottom-right shadow wash + rays + vignette
+    // 17. Pre-baked diagonal wash, mist & cinematic vignette
     c.drawImage(this.lightCanvas, 0, 0);
 
-    // 12b. Soft distant lightning flash during rainstorms
+    // 17b. Soft distant lightning flash during storms
     if (this.flashAlpha > 0.01) {
       c.fillStyle = `rgba(220, 240, 255, ${this.flashAlpha})`;
       c.fillRect(0, 0, bw, bh);
     }
 
-    // 13. Warm gently flickering lantern & window glow halos
+    // 18. Lantern light + warm ground bounce pools (flickering organically)
     if (lights.length > 0) {
       c.save();
       c.translate(ox, oy);
       c.globalCompositeOperation = 'lighter';
       for (let i = 0; i < lights.length; i++) {
-        const [lx, ly, r] = lights[i];
-        const flicker = 0.92 + 0.08 * Math.sin(this.elapsed * 4.7 + i * 2.1);
-        const s = r * 2;
+        const [lx, ly, gy, r, br] = lights[i];
+        const flicker = 0.91 + 0.09 * Math.sin(this.elapsed * 4.7 + i * 2.1);
         c.globalAlpha = flicker;
-        c.drawImage(this.glowSprite, Math.round(lx - r), Math.round(ly - r), s, s);
+        c.drawImage(this.bounceSprite, Math.round(lx - br * 1.4), Math.round(gy - br * 0.7), br * 2.8, br * 1.4);
+        c.drawImage(this.glowSprite, Math.round(lx - r), Math.round(ly - r), r * 2, r * 2);
       }
       c.globalAlpha = 1;
       c.restore();
@@ -1777,7 +1556,6 @@ export class IslandEngine {
   }
 
   private blitToScreen() {
-    // Apply camera sub-pixel remainder only on the final integer-scaled blit
     const fracX = this.camX - Math.floor(this.camX);
     const fracY = this.camY - Math.floor(this.camY);
     this.displayCtx.imageSmoothingEnabled = false;
@@ -1800,7 +1578,7 @@ export class IslandEngine {
       const dt = Math.min(0.05, (ts - this.lastTs) / 1000);
       this.lastTs = ts;
       this.elapsed += dt;
-      this.updateParticles(dt);
+      this.updateAmbient(dt);
       this.renderWorld();
       this.blitToScreen();
     } else {

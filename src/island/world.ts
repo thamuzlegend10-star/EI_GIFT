@@ -1,9 +1,9 @@
 export type GroundType = 'water' | 'sand' | 'grass';
-export type PathType = 'none' | 'stone' | 'dirt' | 'gravel' | 'paddy';
+export type PathType = 'none' | 'stone' | 'dirt' | 'paddy';
 
 export interface TileData {
   ground: GroundType;
-  elev: number; // 0 = water, 1..4 = terrace height
+  elev: number; // 0 = water, 1..3 = terrace height
   path: PathType;
   seed: number;
 }
@@ -15,18 +15,16 @@ export interface PlacedObject {
   ty: number;
   variant: number;
   facing: number;
-  popTimer?: number;
 }
 
 export interface WorldState {
-  version: 1;
   size: number;
   tiles: TileData[];
   objects: PlacedObject[];
 }
 
 export const WORLD_SIZE = 28;
-const SAVE_KEY = 'ei_gift_pixel_island_v3';
+export const PADDY_BOUNDS = { x0: 7, x1: 10, y0: 17, y1: 20 };
 
 function hash2(x: number, y: number): number {
   let h = (x * 374761393 + y * 668265263) | 0;
@@ -53,9 +51,7 @@ export function tileIndex(size: number, x: number, y: number): number {
 }
 
 let uidCounter = 1;
-export function nextUid(): string {
-  return `obj_${Date.now().toString(36)}_${uidCounter++}`;
-}
+const uid = () => `obj_${uidCounter++}`;
 
 export function createInitialWorld(): WorldState {
   const size = WORLD_SIZE;
@@ -73,15 +69,14 @@ export function createInitialWorld(): WorldState {
       let ground: GroundType = 'water';
       let elev = 0;
 
-      if (dist < 10.6) {
-        if (dist > 9.1) {
+      if (dist < 10.8) {
+        if (dist > 9.2) {
           ground = 'sand';
           elev = 1;
         } else {
           ground = 'grass';
           elev = 1;
-          // Raised back-left shrine terrace (keeps stream banks at elev 1)
-          if (x >= 5 && x <= 13 && y >= 5 && y <= 11 && dist < 8.4) {
+          if (x >= 5 && x <= 13 && y >= 5 && y <= 11 && dist < 8.6) {
             elev = 2;
           }
           if (x >= 6 && x <= 11 && y >= 6 && y <= 10) {
@@ -90,7 +85,7 @@ export function createInitialWorld(): WorldState {
         }
       }
 
-      // Cozy koi pond on right-center (leaving [16,13] dry for the east bridge bank!)
+      // Cozy koi pond on right-center (leaving [16,13] dry for the east bridge bank)
       const pondDist = Math.hypot((x - 18.2) / 1.28, (y - 15.2) / 1.02);
       if (pondDist < 2.05) {
         ground = 'water';
@@ -106,11 +101,10 @@ export function createInitialWorld(): WorldState {
     }
   }
 
-  // Straight flowing millstream down x=15 (passes directly under watermill wheel at [15,12] and bridge at [15,13])
-  const streamCoords: Array<[number, number]> = [
+  // Flowing millstream down x=15 (feeds watermill wheel at [15,12] & runs under bridge [15,13])
+  for (const [x, y] of [
     [15, 10], [15, 11], [15, 12], [15, 13], [15, 14], [16, 14], [16, 15],
-  ];
-  for (const [x, y] of streamCoords) {
+  ] as const) {
     const t = tiles[tileIndex(size, x, y)];
     if (t) {
       t.ground = 'water';
@@ -119,7 +113,7 @@ export function createInitialWorld(): WorldState {
     }
   }
 
-  // Guarantee solid low banks (elev=1) flanking the watermill, stream, and BOTH ends of the bridge
+  // Guarantee solid low banks flanking the stream, watermill & both ends of the bridge
   for (const [bx, by] of [
     [14, 10], [14, 11], [14, 12], [14, 13], [14, 14],
     [16, 10], [16, 11], [16, 12], [16, 13],
@@ -131,7 +125,7 @@ export function createInitialWorld(): WorldState {
     }
   }
 
-  // Remove isolated single-tile water specks inside land (keeps coastline designed)
+  // Clean isolated single-tile water specks inside land
   const snapshot = tiles.map((t) => t.ground);
   for (let y = 1; y < size - 1; y++) {
     for (let x = 1; x < size - 1; x++) {
@@ -150,137 +144,95 @@ export function createInitialWorld(): WorldState {
     }
   }
 
-  // Connected stone path + warm shrine courtyard plaza (matching reference composition)
-  const stoneCoords: Array<[number, number]> = [
-    // Shrine front courtyard plaza
+  // Stone shrine courtyard plaza & connected island walkways
+  for (const [x, y] of [
     [7, 8], [8, 8], [9, 8], [10, 8],
     [7, 9], [8, 9], [9, 9], [10, 9],
     [8, 10], [9, 10], [9, 11], [10, 11], [10, 12], [11, 12], [11, 13],
-    [12, 13], [13, 13], [14, 13], // west bridge approach
-    [16, 13], [16, 12], [16, 11], [16, 10], // east bridge approach -> Tea House
+    [12, 13], [13, 13], [14, 13],
+    [16, 13], [16, 12], [16, 11], [16, 10],
     [13, 14], [14, 14], [14, 15], [14, 16], [14, 17], [14, 18], [14, 19], [14, 20],
-  ];
-  for (const [x, y] of stoneCoords) {
+  ] as const) {
     const t = tiles[tileIndex(size, x, y)];
     if (t && t.ground !== 'water') t.path = 'stone';
   }
 
-  // Rice paddies near bottom-left
-  for (let y = 17; y <= 20; y++) {
-    for (let x = 8; x <= 10; x++) {
+  // Expansive terraced flooded rice paddies with raised earthen dikes
+  for (let y = PADDY_BOUNDS.y0; y <= PADDY_BOUNDS.y1; y++) {
+    for (let x = PADDY_BOUNDS.x0; x <= PADDY_BOUNDS.x1; x++) {
       const t = tiles[tileIndex(size, x, y)];
-      if (t && t.ground === 'grass') {
+      if (t) {
+        t.ground = 'grass';
         t.elev = 1;
         t.path = 'paddy';
       }
     }
   }
 
-  // Dirt garden courtyard beside Tea House & Well
+  // Dirt garden courtyard beside farmhouse & well
   for (const [x, y] of [[17, 10], [17, 11], [17, 12]] as const) {
     const t = tiles[tileIndex(size, x, y)];
     if (t && t.ground === 'grass') t.path = 'dirt';
   }
 
   const objects: PlacedObject[] = [
-    // Landmark buildings (watermill sits directly beside the flowing stream [15,12]!)
-    { uid: nextUid(), id: 'shrine', tx: 8, ty: 7, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'torii', tx: 10, ty: 12, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'house', tx: 17, ty: 8, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'kura', tx: 11, ty: 16, variant: 0, facing: 1 },
-    { uid: nextUid(), id: 'watermill', tx: 14, ty: 12, variant: 0, facing: 0 },
-    // Sakura groves framing left & right slopes
-    { uid: nextUid(), id: 'sakura', tx: 6, ty: 8, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'sakura', tx: 5, ty: 10, variant: 1, facing: 0 },
-    { uid: nextUid(), id: 'sakura', tx: 12, ty: 10, variant: 2, facing: 0 },
-    { uid: nextUid(), id: 'sakura', tx: 19, ty: 10, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'sakura', tx: 10, ty: 14, variant: 1, facing: 0 },
-    { uid: nextUid(), id: 'sakura', tx: 20, ty: 18, variant: 2, facing: 0 },
-    // Dense layered Japanese cedar (variant 0) & sculpted cloud-pad pine (variant 1) backdrop
-    { uid: nextUid(), id: 'pine', tx: 6, ty: 6, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'pine', tx: 7, ty: 5, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'pine', tx: 10, ty: 6, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'pine', tx: 11, ty: 6, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'pine', tx: 12, ty: 7, variant: 1, facing: 0 },
-    { uid: nextUid(), id: 'pine', tx: 13, ty: 6, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'pine', tx: 14, ty: 6, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'pine', tx: 15, ty: 7, variant: 1, facing: 0 },
-    { uid: nextUid(), id: 'pine', tx: 7, ty: 10, variant: 1, facing: 0 },
-    { uid: nextUid(), id: 'pine', tx: 6, ty: 14, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'pine', tx: 6, ty: 16, variant: 1, facing: 0 },
-    // Maple & Bamboo
-    { uid: nextUid(), id: 'maple', tx: 6, ty: 12, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'maple', tx: 16, ty: 19, variant: 1, facing: 0 },
-    { uid: nextUid(), id: 'bamboo', tx: 7, ty: 18, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'bamboo', tx: 7, ty: 19, variant: 1, facing: 0 },
-    // Shrine courtyard stone lanterns, banner & details
-    { uid: nextUid(), id: 'stone_lantern', tx: 7, ty: 9, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'stone_lantern', tx: 10, ty: 9, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'stone_lantern', tx: 11, ty: 11, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'stone_lantern', tx: 13, ty: 15, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'paper_lantern', tx: 14, ty: 14, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'lantern_string', tx: 14, ty: 17, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'banner', tx: 9, ty: 12, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'banner', tx: 12, ty: 12, variant: 1, facing: 0 },
-    { uid: nextUid(), id: 'well', tx: 17, ty: 11, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'bench', tx: 16, ty: 17, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'bridge', tx: 15, ty: 13, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'rock', tx: 10, ty: 7, variant: 1, facing: 0 },
-    { uid: nextUid(), id: 'rock', tx: 17, ty: 12, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'rock', tx: 20, ty: 16, variant: 2, facing: 0 },
-    { uid: nextUid(), id: 'bush', tx: 9, ty: 15, variant: 1, facing: 0 },
-    { uid: nextUid(), id: 'bush', tx: 19, ty: 12, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'bush', tx: 12, ty: 8, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'flowers', tx: 13, ty: 16, variant: 0, facing: 0 },
-    { uid: nextUid(), id: 'flowers', tx: 15, ty: 18, variant: 1, facing: 0 },
-    { uid: nextUid(), id: 'flowers', tx: 8, ty: 12, variant: 1, facing: 0 },
-    { uid: nextUid(), id: 'flowers', tx: 12, ty: 19, variant: 0, facing: 0 },
+    // Landmark buildings (grammar-generated)
+    { uid: uid(), id: 'shrine', tx: 8, ty: 7, variant: 0, facing: 0 },
+    { uid: uid(), id: 'torii', tx: 10, ty: 12, variant: 0, facing: 0 },
+    { uid: uid(), id: 'house', tx: 17, ty: 8, variant: 0, facing: 0 },
+    { uid: uid(), id: 'kura', tx: 11, ty: 16, variant: 0, facing: 1 },
+    { uid: uid(), id: 'watermill', tx: 14, ty: 12, variant: 0, facing: 0 },
+    // Space-colonized sakura groves framing left & right slopes
+    { uid: uid(), id: 'sakura', tx: 6, ty: 8, variant: 0, facing: 0 },
+    { uid: uid(), id: 'sakura', tx: 5, ty: 10, variant: 1, facing: 0 },
+    { uid: uid(), id: 'sakura', tx: 12, ty: 10, variant: 2, facing: 0 },
+    { uid: uid(), id: 'sakura', tx: 19, ty: 10, variant: 0, facing: 0 },
+    { uid: uid(), id: 'sakura', tx: 10, ty: 14, variant: 1, facing: 0 },
+    { uid: uid(), id: 'sakura', tx: 20, ty: 18, variant: 2, facing: 0 },
+    // Dense layered Japanese cedar spires (variant 0) & sculpted cloud-pad pines (variant 1)
+    { uid: uid(), id: 'pine', tx: 6, ty: 6, variant: 0, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 7, ty: 5, variant: 0, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 10, ty: 6, variant: 0, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 11, ty: 6, variant: 0, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 12, ty: 7, variant: 1, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 13, ty: 6, variant: 0, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 14, ty: 6, variant: 0, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 15, ty: 7, variant: 1, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 7, ty: 10, variant: 1, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 6, ty: 14, variant: 0, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 6, ty: 16, variant: 1, facing: 0 },
+    // Maple & Bamboo grove beside paddy
+    { uid: uid(), id: 'maple', tx: 6, ty: 12, variant: 0, facing: 0 },
+    { uid: uid(), id: 'maple', tx: 16, ty: 19, variant: 1, facing: 0 },
+    { uid: uid(), id: 'bamboo', tx: 6, ty: 18, variant: 0, facing: 0 },
+    { uid: uid(), id: 'bamboo', tx: 6, ty: 19, variant: 1, facing: 0 },
+    // Storytelling props: shrine lanterns, kitsune guardian, rice-paddy scarecrow, bridge & tea bench
+    { uid: uid(), id: 'kitsune', tx: 9, ty: 9, variant: 0, facing: 0 },
+    { uid: uid(), id: 'scarecrow', tx: 9, ty: 18, variant: 0, facing: 0 },
+    { uid: uid(), id: 'stone_lantern', tx: 7, ty: 9, variant: 0, facing: 0 },
+    { uid: uid(), id: 'stone_lantern', tx: 10, ty: 9, variant: 0, facing: 0 },
+    { uid: uid(), id: 'stone_lantern', tx: 11, ty: 11, variant: 0, facing: 0 },
+    { uid: uid(), id: 'stone_lantern', tx: 13, ty: 15, variant: 0, facing: 0 },
+    { uid: uid(), id: 'paper_lantern', tx: 14, ty: 14, variant: 0, facing: 0 },
+    { uid: uid(), id: 'lantern_string', tx: 14, ty: 17, variant: 0, facing: 0 },
+    { uid: uid(), id: 'lantern_string', tx: 16, ty: 10, variant: 0, facing: 1 },
+    { uid: uid(), id: 'banner', tx: 9, ty: 12, variant: 0, facing: 0 },
+    { uid: uid(), id: 'banner', tx: 12, ty: 12, variant: 1, facing: 0 },
+    { uid: uid(), id: 'well', tx: 17, ty: 11, variant: 0, facing: 0 },
+    { uid: uid(), id: 'bench', tx: 16, ty: 17, variant: 0, facing: 0 },
+    { uid: uid(), id: 'fence', tx: 11, ty: 19, variant: 0, facing: 0 },
+    { uid: uid(), id: 'bridge', tx: 15, ty: 13, variant: 0, facing: 0 },
+    { uid: uid(), id: 'rock', tx: 10, ty: 7, variant: 1, facing: 0 },
+    { uid: uid(), id: 'rock', tx: 17, ty: 12, variant: 0, facing: 0 },
+    { uid: uid(), id: 'rock', tx: 20, ty: 16, variant: 2, facing: 0 },
+    { uid: uid(), id: 'bush', tx: 9, ty: 15, variant: 1, facing: 0 },
+    { uid: uid(), id: 'bush', tx: 19, ty: 12, variant: 0, facing: 0 },
+    { uid: uid(), id: 'bush', tx: 12, ty: 8, variant: 0, facing: 0 },
+    { uid: uid(), id: 'flowers', tx: 13, ty: 16, variant: 0, facing: 0 },
+    { uid: uid(), id: 'flowers', tx: 15, ty: 18, variant: 1, facing: 0 },
+    { uid: uid(), id: 'flowers', tx: 8, ty: 12, variant: 1, facing: 0 },
+    { uid: uid(), id: 'flowers', tx: 12, ty: 19, variant: 0, facing: 0 },
   ];
 
-  return { version: 1, size, tiles, objects };
-}
-
-export function cloneWorld(w: WorldState): WorldState {
-  return {
-    version: 1,
-    size: w.size,
-    tiles: w.tiles.map((t) => ({ ...t })),
-    objects: w.objects.map((o) => ({ ...o })),
-  };
-}
-
-export function loadWorld(): WorldState {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return createInitialWorld();
-    const parsed = JSON.parse(raw) as WorldState;
-    if (
-      parsed &&
-      parsed.version === 1 &&
-      parsed.size === WORLD_SIZE &&
-      Array.isArray(parsed.tiles) &&
-      Array.isArray(parsed.objects)
-    ) {
-      return parsed;
-    }
-  } catch {
-    // ignore corrupt save
-  }
-  return createInitialWorld();
-}
-
-export function saveWorld(world: WorldState) {
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(world));
-  } catch {
-    // ignore storage quota errors
-  }
-}
-
-export function clearSavedWorld() {
-  try {
-    localStorage.removeItem(SAVE_KEY);
-  } catch {
-    // ignore
-  }
+  return { size, tiles, objects };
 }
