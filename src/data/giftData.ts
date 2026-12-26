@@ -121,9 +121,8 @@ export const giftData = {
     eyebrow: 'Chapter IV · The Gift',
     title: 'One last thing, just for you.',
     passTitle: 'A Small Gift',
-    giftHeadline: "I'll buy you a Mobile Legends Weekly Diamond Pass",
-    giftDescription:
-      'No code or occasion needed—just text me whenever you want it.',
+    giftHeadline: "I'll buy you weekly diamond pass",
+    giftDescription: '',
     ctaUnseal: 'Reveal Your Gift',
     ctaClaimed: 'Gift Unsealed',
   },

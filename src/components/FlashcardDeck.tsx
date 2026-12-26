@@ -434,12 +434,14 @@ export function FlashcardDeck({
                         <p className="text-[10px] uppercase tracking-[0.24em] text-rose font-medium mb-3">
                           {giftData.voucher.ctaClaimed}
                         </p>
-                        <h2 className="font-serif text-2xl sm:text-3xl text-ink leading-snug mb-3">
+                        <h2 className="font-serif text-2xl sm:text-3xl text-ink leading-snug">
                           {giftData.voucher.giftHeadline}
                         </h2>
-                        <p className="text-sm text-taupe leading-relaxed max-w-xs mx-auto">
-                          {giftData.voucher.giftDescription}
-                        </p>
+                        {giftData.voucher.giftDescription && (
+                          <p className="mt-3 text-sm text-taupe leading-relaxed max-w-xs mx-auto">
+                            {giftData.voucher.giftDescription}
+                          </p>
+                        )}
                       </motion.div>
                     )}
                   </div>
