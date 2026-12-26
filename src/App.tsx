@@ -7,7 +7,7 @@ import { ChapterLetter } from './components/ChapterLetter';
 import { ChapterMemories } from './components/ChapterMemories';
 import { ChapterWishes } from './components/ChapterWishes';
 import { ChapterVoucher } from './components/ChapterVoucher';
-import { IslandView } from './island/IslandView';
+import { IslandBackdrop } from './components/IslandBackdrop';
 
 function isBeforeUnlock(): boolean {
   if (!giftData.enableNewYearLock) return false;
@@ -18,7 +18,6 @@ export function App() {
   const [isLocked, setIsLocked] = useState<boolean>(() => isBeforeUnlock());
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isOpened, setIsOpened] = useState(false);
-  const [showIsland, setShowIsland] = useState(false);
 
   // Request fullscreen automatically on mount (if allowed) or on first tap/click
   useEffect(() => {
@@ -55,14 +54,14 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  if (showIsland) {
-    return <IslandView onBack={() => setShowIsland(false)} />;
-  }
+  const sealOpen = !isLocked || isPreviewing;
 
   return (
-    <div className="min-h-dvh bg-alabaster text-ink relative">
+    <div className={`min-h-dvh text-ink relative ${sealOpen ? 'bg-transparent' : 'bg-alabaster'}`}>
+      {sealOpen && <IslandBackdrop />}
+      <div className="relative z-10">
       <AnimatePresence mode="wait">
-        {isLocked && !isPreviewing ? (
+        {!sealOpen ? (
           <MagicCircleCountdown
             key="countdown"
             onUnlocked={() => {
@@ -93,7 +92,7 @@ export function App() {
             transition={{ duration: 0.6 }}
           >
             {/* Quiet editorial top navigation */}
-            <header className="sticky top-0 z-40 bg-alabaster/95 border-b border-hairline">
+            <header className="sticky top-0 z-40 bg-[#120D0A]/62 backdrop-blur-md border-b border-[#F7EDE2]/12">
               <div className="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
                 <a
                   href="#top"
@@ -129,13 +128,6 @@ export function App() {
                   >
                     Gift
                   </a>
-                  <button
-                    type="button"
-                    onClick={() => setShowIsland(true)}
-                    className="px-3 py-1 rounded-full border border-champagne/50 text-champagne hover:bg-champagne hover:text-[#120D0A] transition-colors cursor-pointer"
-                  >
-                    Island
-                  </button>
                 </nav>
               </div>
             </header>
@@ -143,23 +135,16 @@ export function App() {
             <main id="top" className="px-6">
               {/* Quiet editorial intro */}
               <section className="max-w-3xl mx-auto pt-20 pb-8 text-center">
-                <p className="text-[11px] uppercase tracking-[0.28em] text-champagne font-medium mb-4">
+                <p className="text-[11px] uppercase tracking-[0.28em] text-champagne font-medium mb-4 drop-shadow-[0_1px_8px_rgba(0,0,0,0.6)]">
                   {giftData.editionLabel}
                 </p>
-                <h1 className="font-serif text-4xl sm:text-6xl font-normal leading-[1.08] text-ink mb-5">
+                <h1 className="font-serif text-4xl sm:text-6xl font-normal leading-[1.08] text-ink mb-5 drop-shadow-[0_2px_16px_rgba(0,0,0,0.65)]">
                   Happy New Year, {giftData.recipientName}.
                 </h1>
-                <p className="text-sm sm:text-base text-taupe font-light max-w-md mx-auto mb-6">
+                <p className="text-sm sm:text-base text-ink/85 font-light max-w-md mx-auto drop-shadow-[0_1px_10px_rgba(0,0,0,0.65)]">
                   Four small chapters curated for you—take your time scrolling
                   through them.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setShowIsland(true)}
-                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-champagne text-[#120D0A] text-xs uppercase tracking-[0.18em] font-semibold hover:bg-rose transition-colors cursor-pointer"
-                >
-                  Explore Pixel Island →
-                </button>
               </section>
 
               <ChapterLetter />
@@ -168,7 +153,7 @@ export function App() {
               <ChapterVoucher />
             </main>
 
-            <footer className="border-t border-hairline mt-12 py-10 px-6">
+            <footer className="border-t border-[#F7EDE2]/12 bg-[#120D0A]/52 backdrop-blur-sm mt-12 py-10 px-6">
               <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-taupe">
                 <p className="font-serif italic text-sm">
                   Made with care for 2027 · {giftData.senderName}
@@ -196,6 +181,7 @@ export function App() {
           </motion.div>
         )}
       </AnimatePresence>
+      </div>
     </div>
   );
 }

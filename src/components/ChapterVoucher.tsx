@@ -50,16 +50,7 @@ export function ChapterVoucher() {
           </h2>
         </div>
 
-        <div className="relative bg-ivory border border-hairline rounded-3xl p-6 sm:p-10 text-center overflow-hidden shadow-[0_24px_54px_-22px_rgba(0,0,0,0.75)]">
-          {/* Ticket side notches */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -left-3.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-alabaster border-r border-hairline"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-3.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-alabaster border-l border-hairline"
-          />
+        <div className="relative bg-[#150E0B]/78 backdrop-blur-sm border border-[#F7EDE2]/14 rounded-3xl p-6 sm:p-10 text-center overflow-hidden shadow-[0_24px_54px_-22px_rgba(0,0,0,0.75)]">
           <div className="border border-dashed border-hairline/80 rounded-2xl p-6 sm:p-10">
           {!revealed ? (
             <div className="py-6">

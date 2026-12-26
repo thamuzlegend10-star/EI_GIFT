@@ -90,6 +90,13 @@ function hashP(x: number, y: number): number {
   return ((h ^ (h >> 16)) >>> 0) / 4294967295;
 }
 
+export interface IslandEngineOptions {
+  ambient?: boolean;
+  time?: TimeOfDay;
+  season?: Season;
+  weather?: Weather;
+}
+
 export class IslandEngine {
   private displayCanvas: HTMLCanvasElement;
   private displayCtx: CanvasRenderingContext2D;
@@ -122,6 +129,7 @@ export class IslandEngine {
   private timeOfDay: TimeOfDay = 'noon';
   private season: Season = 'spring';
   private weather: Weather = 'clear';
+  private ambient: boolean;
 
   private pointerDown = false;
   private lastPointerX = 0;
@@ -142,7 +150,11 @@ export class IslandEngine {
   private elapsed = 0;
   private destroyed = false;
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, opts: IslandEngineOptions = {}) {
+    this.ambient = Boolean(opts.ambient);
+    if (opts.time) this.timeOfDay = opts.time;
+    if (opts.season) this.season = opts.season;
+    if (opts.weather) this.weather = opts.weather;
     this.displayCanvas = canvas;
     this.displayCtx = canvas.getContext('2d', { alpha: false })!;
     this.displayCtx.imageSmoothingEnabled = false;
@@ -185,7 +197,8 @@ export class IslandEngine {
 
     // Frame the full curated shrine/stream/bridge/paddy diorama right away
     const w = canvas.clientWidth || window.innerWidth;
-    this.zoom = w < 640 ? 2 : 3;
+    const h = canvas.clientHeight || window.innerHeight;
+    this.zoom = this.ambient ? (w >= 1400 && h >= 840 ? 3 : 2) : w < 640 ? 2 : 3;
     this.camX = 0;
     this.camY = (this.world.size * TILE_H) / 2 - 18;
 
@@ -253,6 +266,7 @@ export class IslandEngine {
 
   private bindEvents() {
     window.addEventListener('resize', this.handleResize);
+    if (this.ambient) return;
     window.addEventListener('keydown', this.handleKey);
     this.displayCanvas.addEventListener('pointerdown', this.handlePointerDown);
     window.addEventListener('pointermove', this.handlePointerMove);
@@ -264,6 +278,7 @@ export class IslandEngine {
     this.destroyed = true;
     window.cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.handleResize);
+    if (this.ambient) return;
     window.removeEventListener('keydown', this.handleKey);
     this.displayCanvas.removeEventListener('pointerdown', this.handlePointerDown);
     window.removeEventListener('pointermove', this.handlePointerMove);
@@ -276,12 +291,19 @@ export class IslandEngine {
   resize() {
     const w = this.displayCanvas.clientWidth || window.innerWidth;
     const h = this.displayCanvas.clientHeight || window.innerHeight;
+    if (this.ambient) {
+      this.zoom = w >= 1400 && h >= 840 ? 3 : 2;
+    }
     this.displayCanvas.width = w;
     this.displayCanvas.height = h;
     this.displayCtx.imageSmoothingEnabled = false;
     this.buffer.width = Math.max(120, Math.ceil(w / this.zoom) + 2);
     this.buffer.height = Math.max(80, Math.ceil(h / this.zoom) + 2);
     this.ctx.imageSmoothingEnabled = false;
+    if (this.ambient) {
+      this.camX = this.buffer.width < 320 ? 18 : -18;
+      this.camY = 172;
+    }
     this.skyDirty = true;
   }
 

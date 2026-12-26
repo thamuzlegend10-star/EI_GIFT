@@ -40,7 +40,7 @@ export function ChapterMemories() {
           {memories.items.map((item, idx) => (
             <div
               key={item.id}
-              className={`relative bg-ivory border border-hairline rounded-2xl p-7 sm:p-8 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.75)] transition-transform duration-500 ${
+              className={`relative bg-[#150E0B]/76 backdrop-blur-sm border border-[#F7EDE2]/14 rounded-2xl p-7 sm:p-8 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.75)] transition-transform duration-500 ${
                 idx % 2 === 0 ? '-rotate-1' : 'rotate-1'
               } hover:rotate-0`}
             >
