@@ -22,36 +22,38 @@ interface KineticEditProps {
   onBackToSeal: () => void;
 }
 
-const EASE_SMOOTH: [number, number, number, number] = [0.16, 1, 0.3, 1];
+// Unified cinematic curves inspired by After Effects velocity graphs
+const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 const EASE_SNAP: [number, number, number, number] = [0.22, 1, 0.36, 1];
-const SPRING_POP = { type: 'spring' as const, stiffness: 340, damping: 24, mass: 0.9 };
+const SPRING_TIGHT = { type: 'spring' as const, stiffness: 380, damping: 28, mass: 0.85 };
+const SPRING_ELASTIC = { type: 'spring' as const, stiffness: 300, damping: 18, mass: 0.9 };
 
 const SCENE_DURATIONS = [
-  2500, // 0: kinetic bounce opener
-  2500, // 1: curtain-wipe split tiles ("2027")
-  2700, // 2: starburst zoom-through ("lighter.")
-  2700, // 3: blinking geometric eyes + curved arc text
-  2900, // 4: wave ribbons + magnifying glass sweep ("YOU")
-  4000, // 5: 3-panel tilted collage parallax drift
-  2500, // 6: counter-scrolling diagonal kinetic marquee
-  2500, // 7: Wish 01 (baseline mask rise)
-  2500, // 8: Wish 02 (diagonal whip slam)
-  2500, // 9: Wish 03 (elastic per-letter pop)
-  2600, // 10: Wish 04 (concentric ripple glide)
-  3800, // 11: letter unfold centerpiece
-  0,    // 12: finale gift reveal
+  2600, // 0: Masked kinetic opener + ink underline
+  2500, // 1: Vertical odometer roll (2026 -> 2027)
+  3000, // 2: Locked-anchor match cut ("You" stays fixed while lines cut)
+  2700, // 3: Word-by-word karaoke sweep ("You made heavy school days lighter")
+  2700, // 4: Refined blinking eyes + curved arc text
+  2800, // 5: Sweeping bezier ribbon + magnifying lens focus
+  4200, // 6: Crisp horizontal filmstrip parallax pan (3 memory frames)
+  2500, // 7: Wish 01 — baseline mask curtain rise ("SOFT")
+  2500, // 8: Wish 02 — diagonal whip-snap + slash line ("BRAVE")
+  2500, // 9: Wish 03 — harmonic per-letter bounce wave ("JOY")
+  2600, // 10: Wish 04 — calm concentric ring bloom ("PEACE")
+  3800, // 11: Accordion letter unfold centerpiece
+  0,    // 12: Finale spotlight frame gift reveal
 ];
 
 const TOTAL_SCENES = SCENE_DURATIONS.length;
 
 const SCENE_LABELS = [
   'Intro',
-  '2027',
-  'Light',
-  'Eyes',
+  'Roll',
+  'Match',
+  'Lyrics',
+  'Look',
   'Focus',
-  'Notes',
-  'Tape',
+  'Strip',
   'Soft',
   'Brave',
   'Joy',
@@ -60,8 +62,14 @@ const SCENE_LABELS = [
   'Gift',
 ];
 
-const STICKER_SHADOW = (color: string) =>
-  `3px 3px 0 ${color}, 6px 6px 0 rgba(20, 16, 34, 0.72)`;
+const ECHO_SHADOW = (color: string) =>
+  `2px 2px 0 ${color}, 5px 5px 0 rgba(20, 16, 34, 0.72)`;
+
+const MATCH_LINES = [
+  'made heavy school days lighter',
+  'kept random chats worth staying for',
+  'made 2026 easy to remember',
+];
 
 export function KineticEdit({
   isPreviewing,
@@ -71,6 +79,8 @@ export function KineticEdit({
   const prefersReduced = useReducedMotion();
   const [scene, setScene] = useState(0);
   const [playing, setPlaying] = useState(!prefersReduced);
+  const [matchIdx, setMatchIdx] = useState(0);
+  const [lyricIdx, setLyricIdx] = useState(0);
   const [giftRevealed, setGiftRevealed] = useState(false);
 
   const isFinale = scene >= TOTAL_SCENES - 1;
@@ -91,11 +101,13 @@ export function KineticEdit({
 
   const replay = () => {
     setGiftRevealed(false);
+    setMatchIdx(0);
+    setLyricIdx(0);
     setScene(0);
     setPlaying(!prefersReduced);
   };
 
-  // Auto-advance scenes smoothly (state updated only inside timeout callback)
+  // Master timeline progression (state updated only inside timer callbacks)
   useEffect(() => {
     if (!activePlay) return;
     const ms = SCENE_DURATIONS[scene];
@@ -109,6 +121,25 @@ export function KineticEdit({
     }, ms);
     return () => window.clearTimeout(id);
   }, [scene, activePlay]);
+
+  // Sub-beat stepper for Beat 2 (Match Cut) and Beat 3 (Karaoke Sweep)
+  useEffect(() => {
+    if (prefersReduced) return;
+    if (scene === 2) {
+      const t1 = window.setTimeout(() => setMatchIdx(1), 950);
+      const t2 = window.setTimeout(() => setMatchIdx(2), 1900);
+      return () => {
+        window.clearTimeout(t1);
+        window.clearTimeout(t2);
+      };
+    }
+    if (scene === 3) {
+      const timers = [1, 2, 3, 4].map((step) =>
+        window.setTimeout(() => setLyricIdx(step), step * 440)
+      );
+      return () => timers.forEach((id) => window.clearTimeout(id));
+    }
+  }, [scene, prefersReduced]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -133,12 +164,14 @@ export function KineticEdit({
     if (giftRevealed) return;
     setGiftRevealed(true);
     confetti({
-      particleCount: 70,
-      spread: 78,
+      particleCount: 68,
+      spread: 76,
       origin: { y: 0.62 },
       colors: ['#F5BA72', '#F09BB0', '#7EB8A6', '#FFF3E3'],
     });
   };
+
+  const lyricWords = ['You', 'made', 'heavy', 'days', 'lighter.'];
 
   return (
     <MotionConfig reducedMotion="user">
@@ -146,25 +179,25 @@ export function KineticEdit({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.4 }}
+        transition={{ duration: 0.38 }}
         className="h-dvh w-full overflow-hidden flex flex-col justify-between select-none relative"
       >
-        {/* Minimal top bar */}
+        {/* Tidy top bar */}
         <header className="relative z-30 px-4 sm:px-7 h-14 flex items-center justify-between bg-[#141022]/74 border-b border-[#FFF3E3]/14 shrink-0">
           <div className="flex items-center gap-3">
             <span className="font-serif text-lg font-medium text-ink">2027</span>
             <motion.span
               key={scene}
-              initial={{ opacity: 0, y: 6 }}
+              initial={{ opacity: 0, y: 5 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.25 }}
-              className="text-[11px] uppercase tracking-[0.2em] text-champagne"
+              transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+              className="text-[11px] uppercase tracking-[0.2em] text-champagne tabular-nums"
             >
-              {SCENE_LABELS[scene]}
+              {String(scene + 1).padStart(2, '0')} · {SCENE_LABELS[scene]}
             </motion.span>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1 sm:gap-2">
             {isPreviewing && (
               <button
                 type="button"
@@ -184,193 +217,221 @@ export function KineticEdit({
           </div>
         </header>
 
-        {/* Swipeable GPU-composited kinetic stage */}
+        {/* Locked-FPS GPU kinetic stage */}
         <motion.main
           drag="x"
           dragConstraints={{ left: 0, right: 0 }}
-          dragElastic={0.08}
+          dragElastic={0.07}
           onDragEnd={handleSwipe}
           className="relative flex-1 w-full overflow-hidden flex items-center justify-center px-5"
         >
           <AnimatePresence mode="wait">
-            {/* 0: Staggered kinetic bounce opener + soft ring bloom */}
+            {/* 0: Masked baseline opener + SVG ink underline draw */}
             {scene === 0 && (
               <motion.section
                 key="s0"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                exit={{ opacity: 0, scale: 1.12, y: -12 }}
-                transition={{ duration: 0.34, ease: EASE_SMOOTH }}
-                className="relative text-center max-w-2xl"
+                exit={{ opacity: 0, y: -28 }}
+                transition={{ duration: 0.34, ease: EASE_OUT_EXPO }}
+                className="text-center max-w-2xl"
               >
-                <motion.div
-                  aria-hidden="true"
-                  initial={{ scale: 0.35, opacity: 0 }}
-                  animate={{ scale: 1.15, opacity: 0.28 }}
-                  transition={{ duration: 1.3, ease: EASE_SMOOTH }}
-                  className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 sm:w-96 sm:h-96 rounded-full border-2 border-[#F09BB0]"
-                />
-                <div className="relative z-10 flex flex-wrap items-baseline justify-center gap-x-3 sm:gap-x-5 gap-y-2 mb-5">
+                <div className="flex flex-wrap items-baseline justify-center gap-x-3 sm:gap-x-5 overflow-hidden py-1 mb-3">
                   {['Happy', 'New', 'Year,'].map((word, i) => (
                     <motion.span
                       key={word}
-                      initial={{ opacity: 0, y: i % 2 === 0 ? 40 : -34, scale: 0.72, rotate: i % 2 === 0 ? -6 : 6 }}
-                      animate={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
-                      transition={{ ...SPRING_POP, delay: i * 0.14 }}
-                      className="font-serif text-5xl sm:text-7xl font-semibold text-ink inline-block"
-                      style={{ textShadow: STICKER_SHADOW('#F09BB0') }}
+                      initial={{ y: '115%', opacity: 0 }}
+                      animate={{ y: '0%', opacity: 1 }}
+                      transition={{ ...SPRING_TIGHT, delay: i * 0.12 }}
+                      className="inline-block font-serif text-5xl sm:text-7xl font-semibold text-ink will-change-transform"
+                      style={{ textShadow: ECHO_SHADOW('#F09BB0') }}
                     >
                       {word}
                     </motion.span>
                   ))}
                 </div>
-                <motion.p
-                  initial={{ opacity: 0, clipPath: 'inset(0 100% 0 0)', rotate: -2 }}
-                  animate={{ opacity: 1, clipPath: 'inset(0 0% 0 0)', rotate: -1 }}
-                  transition={{ delay: 0.52, duration: 0.58, ease: EASE_SMOOTH }}
-                  className="relative z-10 font-hand text-3xl sm:text-5xl text-champagne"
-                  style={{ textShadow: '0 2px 14px rgba(14,10,28,0.88)' }}
-                >
-                  {giftData.recipientName}
-                </motion.p>
+                <div className="relative inline-block">
+                  <motion.p
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.44, duration: 0.42, ease: EASE_OUT_EXPO }}
+                    className="font-hand text-3xl sm:text-5xl text-champagne pb-2"
+                    style={{ textShadow: '0 2px 14px rgba(14,10,28,0.88)' }}
+                  >
+                    {giftData.recipientName}
+                  </motion.p>
+                  <svg
+                    viewBox="0 0 280 18"
+                    aria-hidden="true"
+                    className="w-full h-4 overflow-visible"
+                  >
+                    <motion.path
+                      d="M4,11 Q140,2 276,10"
+                      fill="none"
+                      stroke="#F09BB0"
+                      strokeWidth="3.5"
+                      strokeLinecap="round"
+                      initial={{ pathLength: 0, opacity: 0 }}
+                      animate={{ pathLength: 1, opacity: 1 }}
+                      transition={{ delay: 0.62, duration: 0.72, ease: EASE_OUT_EXPO }}
+                    />
+                  </svg>
+                </div>
               </motion.section>
             )}
 
-            {/* 1: Curtain-wipe split color tiles ("2027") */}
+            {/* 1: Vertical odometer / split-flap roll (2026 -> 2027) */}
             {scene === 1 && (
               <motion.section
                 key="s1"
-                initial={{ opacity: 0, clipPath: 'inset(0 0 100% 0)' }}
-                animate={{ opacity: 1, clipPath: 'inset(0 0 0% 0)' }}
-                exit={{ opacity: 0, clipPath: 'inset(100% 0 0 0)' }}
-                transition={{ duration: 0.38, ease: EASE_SMOOTH }}
+                initial={{ opacity: 0, y: 26 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.94 }}
+                transition={{ duration: 0.36, ease: EASE_OUT_EXPO }}
                 className="text-center"
               >
-                <div className="flex items-center justify-center gap-2 sm:gap-3.5 mb-6">
-                  {[
-                    { ch: '2', bg: '#F09BB0', dy: -46, rot: -8 },
-                    { ch: '0', bg: '#F5BA72', dy: 46, rot: 7 },
-                    { ch: '2', bg: '#7EB8A6', dy: -46, rot: -5 },
-                    { ch: '7', bg: '#C9A4E8', dy: 46, rot: 8 },
-                  ].map((tile, i) => (
-                    <motion.div
+                <div className="flex items-center justify-center gap-2 sm:gap-3 mb-6">
+                  {['2', '0', '2'].map((d, i) => (
+                    <div
                       key={i}
-                      initial={{ y: tile.dy, opacity: 0, scale: 0.72, rotate: tile.rot * 2 }}
-                      animate={{ y: 0, opacity: 1, scale: 1, rotate: tile.rot * 0.35 }}
-                      transition={{ ...SPRING_POP, delay: 0.1 + i * 0.08 }}
-                      className="w-16 h-20 sm:w-24 sm:h-28 flex items-center justify-center rounded-lg border-2 border-[#FFF3E3]/85 shadow-[4px_5px_0_rgba(20,16,34,0.8)]"
-                      style={{ backgroundColor: tile.bg }}
+                      className="w-16 h-24 sm:w-24 sm:h-32 rounded-lg bg-[#171326]/90 border border-[#FFF3E3]/24 flex items-center justify-center shadow-[0_14px_30px_-14px_rgba(8,5,18,0.9)]"
                     >
-                      <span className="font-serif text-4xl sm:text-6xl font-semibold text-[#141022]">
-                        {tile.ch}
+                      <span className="font-serif text-5xl sm:text-7xl font-semibold text-ink tabular-nums">
+                        {d}
+                      </span>
+                    </div>
+                  ))}
+                  {/* Rolling final digit slot: 6 rolls cleanly out, 7 locks in */}
+                  <div className="relative w-16 h-24 sm:w-24 sm:h-32 rounded-lg bg-[#F5BA72] border-2 border-[#FFF3E3] overflow-hidden shadow-[4px_5px_0_rgba(20,16,34,0.8)]">
+                    <motion.div
+                      initial={{ y: '0%' }}
+                      animate={{ y: '-50%' }}
+                      transition={{ delay: 0.55, duration: 0.78, ease: EASE_OUT_EXPO }}
+                      className="flex flex-col w-full h-[200%] will-change-transform"
+                    >
+                      <span className="h-1/2 flex items-center justify-center font-serif text-5xl sm:text-7xl font-semibold text-[#141022]/70 tabular-nums">
+                        6
+                      </span>
+                      <span className="h-1/2 flex items-center justify-center font-serif text-5xl sm:text-7xl font-semibold text-[#141022] tabular-nums">
+                        7
                       </span>
                     </motion.div>
-                  ))}
+                  </div>
                 </div>
                 <motion.p
                   initial={{ opacity: 0, clipPath: 'inset(0 50% 0 50%)' }}
                   animate={{ opacity: 1, clipPath: 'inset(0 0% 0 0%)' }}
-                  transition={{ delay: 0.48, duration: 0.52, ease: EASE_SMOOTH }}
-                  className="font-serif text-2xl sm:text-4xl text-ink"
+                  transition={{ delay: 0.9, duration: 0.52, ease: EASE_OUT_EXPO }}
+                  className="font-hand text-3xl sm:text-4xl text-ink"
                   style={{ textShadow: '0 2px 12px rgba(14,10,28,0.92)' }}
                 >
-                  Another page turned.
+                  ready for the next chapter
                 </motion.p>
               </motion.section>
             )}
 
-            {/* 2: Counter-rotating starburst zoom-through depth */}
+            {/* 2: Locked-anchor match cut ("You" anchored dead center while lines cut) */}
             {scene === 2 && (
               <motion.section
                 key="s2"
-                initial={{ opacity: 0, scale: 0.85 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 1.45 }}
-                transition={{ duration: 0.38, ease: EASE_SMOOTH }}
-                className="relative w-full h-full flex items-center justify-center"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0, scale: 1.12 }}
+                transition={{ duration: 0.34, ease: EASE_OUT_EXPO }}
+                className="text-center max-w-xl px-3"
               >
-                <motion.svg
-                  viewBox="0 0 400 400"
-                  aria-hidden="true"
-                  initial={{ scale: 0.3, opacity: 0, rotate: -18 }}
-                  animate={{ scale: 1.75, opacity: 0.42, rotate: 22 }}
-                  transition={{ duration: 2.3, ease: EASE_SMOOTH }}
-                  className="pointer-events-none absolute w-[min(92vw,540px)] h-[min(92vw,540px)]"
-                >
-                  {[0, 36, 72, 108, 144, 180, 216, 252, 288, 324].map((deg) => (
-                    <line
-                      key={deg}
-                      x1="200"
-                      y1="200"
-                      x2="200"
-                      y2="0"
-                      stroke="#F09BB0"
-                      strokeWidth={deg % 72 === 0 ? '6' : '3'}
-                      transform={`rotate(${deg} 200 200)`}
-                    />
-                  ))}
-                </motion.svg>
-
-                <motion.span
-                  aria-hidden="true"
-                  initial={{ scale: 1.5, opacity: 0 }}
-                  animate={{ scale: 1.05, opacity: 0.16 }}
-                  transition={{ duration: 1.2, ease: EASE_SMOOTH }}
-                  className="pointer-events-none absolute font-serif text-[22vw] sm:text-[154px] font-semibold text-[#F09BB0] tracking-tight"
-                >
-                  LIGHT
-                </motion.span>
-
-                <div className="relative z-10 text-center max-w-xl px-3">
-                  <motion.p
-                    initial={{ x: -36, opacity: 0 }}
-                    animate={{ x: 0, opacity: 1 }}
-                    transition={{ duration: 0.42, ease: EASE_SNAP }}
-                    className="font-hand text-3xl sm:text-4xl text-champagne mb-2"
-                    style={{ textShadow: '0 2px 12px rgba(14,10,28,0.95)' }}
+                <p className="text-[11px] uppercase tracking-[0.26em] text-champagne mb-4">
+                  In 2026
+                </p>
+                <div className="flex flex-col items-center">
+                  <span
+                    className="font-serif text-7xl sm:text-9xl font-semibold text-ink leading-none mb-4"
+                    style={{ textShadow: ECHO_SHADOW('#F09BB0') }}
                   >
-                    You made heavy school days
-                  </motion.p>
-                  <motion.h2
-                    initial={{ scale: 0.55, opacity: 0, rotate: -5 }}
-                    animate={{ scale: 1, opacity: 1, rotate: -1 }}
-                    transition={{ ...SPRING_POP, delay: 0.28 }}
-                    className="font-serif text-6xl sm:text-8xl font-semibold text-ink tracking-tight"
-                    style={{ textShadow: STICKER_SHADOW('#F09BB0') }}
-                  >
-                    lighter.
-                  </motion.h2>
+                    You
+                  </span>
+                  <div className="h-14 sm:h-16 flex items-center justify-center overflow-hidden">
+                    <AnimatePresence mode="wait">
+                      <motion.p
+                        key={matchIdx}
+                        initial={{ y: 24, opacity: 0 }}
+                        animate={{ y: 0, opacity: 1 }}
+                        exit={{ y: -24, opacity: 0 }}
+                        transition={{ duration: 0.24, ease: EASE_SNAP }}
+                        className="font-hand text-2xl sm:text-4xl text-[#FFF3E3] bg-[#141022]/74 border border-[#F09BB0]/38 rounded-lg px-4 py-1.5"
+                      >
+                        {MATCH_LINES[matchIdx]}
+                      </motion.p>
+                    </AnimatePresence>
+                  </div>
                 </div>
               </motion.section>
             )}
 
-            {/* 3: Playful blinking geometric eyes + curved arc typography (ref.mp4 2.0-3.3s) */}
+            {/* 3: Word-by-word karaoke beat emphasis sweep */}
             {scene === 3 && (
               <motion.section
                 key="s3"
-                initial={{ opacity: 0, scale: 0.9 }}
+                initial={{ opacity: 0, scale: 0.94 }}
                 animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, x: -70 }}
-                transition={{ duration: 0.34, ease: EASE_SMOOTH }}
+                exit={{ opacity: 0, x: -64 }}
+                transition={{ duration: 0.34, ease: EASE_OUT_EXPO }}
+                className="text-center max-w-2xl px-2"
+              >
+                <div className="flex flex-wrap items-center justify-center gap-x-3 sm:gap-x-5 gap-y-2">
+                  {lyricWords.map((word, i) => {
+                    const active = i === lyricIdx;
+                    const past = i < lyricIdx;
+                    return (
+                      <motion.span
+                        key={word}
+                        animate={{
+                          scale: active ? 1.16 : 1,
+                          opacity: active ? 1 : past ? 0.88 : 0.32,
+                          color: active ? '#F5BA72' : '#FFF3E3',
+                        }}
+                        transition={SPRING_TIGHT}
+                        className="font-serif text-4xl sm:text-6xl font-semibold inline-block will-change-transform"
+                        style={{
+                          textShadow: active
+                            ? ECHO_SHADOW('#F09BB0')
+                            : '0 2px 12px rgba(14,10,28,0.8)',
+                        }}
+                      >
+                        {word}
+                      </motion.span>
+                    );
+                  })}
+                </div>
+              </motion.section>
+            )}
+
+            {/* 4: Symmetrical blinking geometric eyes + curved arc text (ref.mp4 homage) */}
+            {scene === 4 && (
+              <motion.section
+                key="s4"
+                initial={{ opacity: 0, x: 56 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, scale: 1.08 }}
+                transition={{ duration: 0.36, ease: EASE_OUT_EXPO }}
                 className="relative w-full max-w-xl flex flex-col items-center justify-center"
               >
-                <div className="flex items-center justify-center gap-4 sm:gap-7 mb-5">
+                <div className="flex items-center justify-center gap-4 sm:gap-7 mb-4">
                   {[0, 1, 2].map((i) => (
                     <motion.div
                       key={i}
-                      initial={{ scaleY: 0, opacity: 0, y: i === 1 ? -14 : 14 }}
+                      initial={{ scaleY: 0, opacity: 0 }}
                       animate={{
                         scaleY: [0, 1, 1, 0.08, 1],
                         opacity: 1,
-                        y: i === 1 ? -8 : 10,
                       }}
                       transition={{
-                        delay: i * 0.14,
-                        duration: 1.5,
-                        times: [0, 0.24, 0.62, 0.72, 0.85],
-                        ease: EASE_SMOOTH,
+                        delay: i * 0.12,
+                        duration: 1.55,
+                        times: [0, 0.22, 0.62, 0.72, 0.86],
+                        ease: EASE_OUT_EXPO,
                       }}
-                      className="shrink-0"
+                      className="shrink-0 will-change-transform"
                     >
                       <svg
                         viewBox="0 0 110 70"
@@ -395,93 +456,90 @@ export function KineticEdit({
                     </motion.div>
                   ))}
                 </div>
-
-                <motion.svg viewBox="0 0 420 96" className="w-full max-w-md h-24" aria-hidden="true">
+                <svg viewBox="0 0 420 90" className="w-full max-w-md h-20" aria-hidden="true">
                   <defs>
-                    <path id="eyeArc" d="M 24 72 Q 210 10 396 72" />
+                    <path id="tidyEyeArc" d="M 28 66 Q 210 8 392 66" />
                   </defs>
                   <motion.text
                     fill="#F5BA72"
-                    fontSize="28"
+                    fontSize="26"
                     fontFamily="Klee One, cursive"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    transition={{ delay: 0.35, duration: 0.5 }}
-                    style={{ textShadow: '0 2px 10px rgba(14,10,28,0.9)' }}
+                    transition={{ delay: 0.34, duration: 0.48 }}
                   >
-                    <textPath href="#eyeArc" startOffset="50%" textAnchor="middle">
+                    <textPath href="#tidyEyeArc" startOffset="50%" textAnchor="middle">
                       looking out for each other
                     </textPath>
                   </motion.text>
-                </motion.svg>
+                </svg>
               </motion.section>
             )}
 
-            {/* 4: Sweeping curved ribbon waves + magnifying glass glide over "YOU" */}
-            {scene === 4 && (
+            {/* 5: Clean bezier wave sweep + precision magnifying glass focus */}
+            {scene === 5 && (
               <motion.section
-                key="s4"
+                key="s5"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                exit={{ opacity: 0, scale: 1.24 }}
-                transition={{ duration: 0.32, ease: EASE_SMOOTH }}
+                exit={{ opacity: 0, scale: 1.2 }}
+                transition={{ duration: 0.34, ease: EASE_OUT_EXPO }}
                 className="relative w-full h-full flex items-center justify-center overflow-hidden"
               >
                 <motion.svg
                   viewBox="0 0 800 320"
                   preserveAspectRatio="none"
                   aria-hidden="true"
-                  initial={{ x: -160, opacity: 0 }}
-                  animate={{ x: 0, opacity: 0.42 }}
-                  transition={{ duration: 1.1, ease: EASE_SMOOTH }}
-                  className="pointer-events-none absolute inset-x-0 w-[130%] h-64 sm:h-80"
+                  initial={{ x: -120, opacity: 0 }}
+                  animate={{ x: 0, opacity: 0.36 }}
+                  transition={{ duration: 1.0, ease: EASE_OUT_EXPO }}
+                  className="pointer-events-none absolute inset-x-0 w-[125%] h-64 sm:h-80 will-change-transform"
                 >
                   <path
-                    d="M0,120 Q200,20 400,120 T800,120 L800,190 Q600,90 400,190 T0,190 Z"
+                    d="M0,125 Q200,35 400,125 T800,125 L800,185 Q600,95 400,185 T0,185 Z"
                     fill="#F09BB0"
                   />
                   <path
-                    d="M0,200 Q200,100 400,200 T800,200 L800,255 Q600,155 400,255 T0,255 Z"
+                    d="M0,198 Q200,108 400,198 T800,198 L800,248 Q600,158 400,248 T0,248 Z"
                     fill="#FFF3E3"
                   />
                 </motion.svg>
 
                 <div className="relative z-10 text-center">
                   <motion.p
-                    initial={{ opacity: 0, y: 12 }}
+                    initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.35 }}
-                    className="font-hand text-3xl sm:text-4xl text-ink mb-3"
+                    transition={{ duration: 0.34 }}
+                    className="font-hand text-3xl sm:text-4xl text-ink mb-2"
                     style={{ textShadow: '0 2px 12px rgba(14,10,28,0.92)' }}
                   >
                     always glad to have
                   </motion.p>
                   <div className="relative inline-flex items-center justify-center">
                     <motion.h2
-                      initial={{ scale: 0.78, opacity: 0 }}
-                      animate={{ scale: [0.78, 1.16, 1.02], opacity: 1 }}
-                      transition={{ delay: 0.25, duration: 1.0, ease: EASE_SMOOTH }}
+                      initial={{ scale: 0.82, opacity: 0 }}
+                      animate={{ scale: 1.04, opacity: 1 }}
+                      transition={{ delay: 0.25, duration: 0.72, ease: EASE_OUT_EXPO }}
                       className="font-serif text-6xl sm:text-8xl font-semibold text-ink px-8 py-4"
-                      style={{ textShadow: STICKER_SHADOW('#7EB8A6') }}
+                      style={{ textShadow: ECHO_SHADOW('#7EB8A6') }}
                     >
                       YOU
                     </motion.h2>
-
                     <motion.svg
                       viewBox="0 0 180 180"
                       aria-hidden="true"
-                      initial={{ x: -135, y: 28, scale: 0.7, opacity: 0, rotate: -14 }}
-                      animate={{ x: 0, y: 2, scale: 1.08, opacity: 1, rotate: 0 }}
-                      transition={{ delay: 0.14, duration: 1.25, ease: EASE_SMOOTH }}
-                      className="pointer-events-none absolute w-40 h-40 sm:w-56 sm:h-56"
+                      initial={{ x: -120, y: 24, scale: 0.72, opacity: 0, rotate: -10 }}
+                      animate={{ x: 0, y: 2, scale: 1.06, opacity: 1, rotate: 0 }}
+                      transition={{ delay: 0.14, duration: 1.1, ease: EASE_OUT_EXPO }}
+                      className="pointer-events-none absolute w-40 h-40 sm:w-56 sm:h-56 will-change-transform"
                     >
                       <circle
                         cx="84"
                         cy="78"
                         r="52"
-                        fill="rgba(255,243,227,0.12)"
+                        fill="rgba(255,243,227,0.1)"
                         stroke="#F09BB0"
-                        strokeWidth="12"
+                        strokeWidth="11"
                       />
                       <line
                         x1="48"
@@ -489,16 +547,18 @@ export function KineticEdit({
                         x2="18"
                         y2="162"
                         stroke="#F09BB0"
-                        strokeWidth="15"
+                        strokeWidth="14"
                         strokeLinecap="round"
                       />
-                      <path
-                        d="M54 56 A36 36 0 0 1 82 40"
+                      <motion.path
+                        d="M52 58 A36 36 0 0 1 82 40"
                         fill="none"
                         stroke="#FFF3E3"
-                        strokeWidth="5"
+                        strokeWidth="4.5"
                         strokeLinecap="round"
-                        opacity="0.75"
+                        initial={{ pathLength: 0 }}
+                        animate={{ pathLength: 1 }}
+                        transition={{ delay: 0.65, duration: 0.55 }}
                       />
                     </motion.svg>
                   </div>
@@ -506,118 +566,49 @@ export function KineticEdit({
               </motion.section>
             )}
 
-            {/* 5: 3-panel tilted typographic collage with continuous parallax pan */}
-            {scene === 5 && (
-              <motion.section
-                key="s5"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0, x: -80 }}
-                transition={{ duration: 0.36, ease: EASE_SMOOTH }}
-                className="relative w-full max-w-4xl h-[min(68dvh,470px)] flex items-center justify-center"
-              >
-                {[
-                  { text: '2026', top: '3%', left: '5%', rot: -12, color: '#F09BB0' },
-                  { text: 'laughs', bottom: '4%', left: '9%', rot: 6, color: '#F5BA72' },
-                  { text: 'chats', top: '7%', right: '7%', rot: 10, color: '#7EB8A6' },
-                  { text: 'always', bottom: '6%', right: '6%', rot: -8, color: '#C9A4E8' },
-                ].map((w, i) => (
-                  <motion.span
-                    key={w.text}
-                    aria-hidden="true"
-                    initial={{ opacity: 0, scale: 0.45, rotate: w.rot * 1.4 }}
-                    animate={{ opacity: 0.9, scale: 1, rotate: w.rot }}
-                    transition={{ ...SPRING_POP, delay: 0.1 + i * 0.11 }}
-                    className="pointer-events-none absolute font-hand text-2xl sm:text-5xl font-semibold"
-                    style={{
-                      top: w.top,
-                      bottom: w.bottom,
-                      left: w.left,
-                      right: w.right,
-                      color: w.color,
-                      textShadow: '0 2px 10px rgba(14,10,28,0.9)',
-                    }}
-                  >
-                    {w.text}
-                  </motion.span>
-                ))}
-
-                <motion.div
-                  initial={{ x: 24 }}
-                  animate={{ x: -24 }}
-                  transition={{ duration: 3.9, ease: 'easeInOut' }}
-                  className="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-5 w-full max-w-3xl px-2"
-                >
-                  {giftData.memories.items.slice(0, 3).map((mem, i) => {
-                    const rot = i === 0 ? -4.5 : i === 1 ? 1.5 : 4.5;
-                    const yShift = i === 1 ? -10 : 8;
-                    return (
-                      <motion.div
-                        key={mem.id}
-                        initial={{ opacity: 0, y: 42, scale: 0.85, rotate: rot * 1.8 }}
-                        animate={{ opacity: 1, y: yShift, scale: 1, rotate: rot }}
-                        transition={{ ...SPRING_POP, delay: i * 0.16 }}
-                        className="bg-[#FFF3E3] text-[#141022] p-2.5 sm:p-5 pb-3.5 sm:pb-8 rounded-sm shadow-[0_16px_34px_-14px_rgba(8,5,18,0.85)]"
-                      >
-                        <div className="bg-[#1D172C] text-[#FFF3E3] px-3 py-2.5 sm:p-4 rounded-[2px] sm:min-h-[146px] flex flex-col justify-center">
-                          <p className="text-[9px] sm:text-[10px] uppercase tracking-[0.18em] text-[#F5BA72] mb-0.5 sm:mb-1.5">
-                            {mem.season}
-                          </p>
-                          <h3 className="font-hand text-xl sm:text-[26px] leading-tight">
-                            {mem.title}
-                          </h3>
-                        </div>
-                        <p className="mt-1.5 sm:mt-2.5 text-[11px] sm:text-[13px] leading-snug text-[#2B2038] font-medium line-clamp-2 sm:line-clamp-none">
-                          {mem.caption}
-                        </p>
-                      </motion.div>
-                    );
-                  })}
-                </motion.div>
-              </motion.section>
-            )}
-
-            {/* 6: Counter-scrolling diagonal kinetic marquee tape */}
+            {/* 6: Tidy aligned horizontal filmstrip pan (3 memory frames) */}
             {scene === 6 && (
               <motion.section
                 key="s6"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                exit={{ opacity: 0, scale: 0.92 }}
-                transition={{ duration: 0.3, ease: EASE_SMOOTH }}
-                className="relative w-full h-full flex items-center justify-center overflow-hidden"
+                exit={{ opacity: 0, x: -72 }}
+                transition={{ duration: 0.36, ease: EASE_OUT_EXPO }}
+                className="relative w-full max-w-4xl flex flex-col items-center justify-center"
               >
-                <div className="pointer-events-none absolute w-[140%] -rotate-6 flex flex-col gap-5 opacity-85">
-                  <motion.div
-                    initial={{ x: '-14%' }}
-                    animate={{ x: '4%' }}
-                    transition={{ duration: 2.5, ease: 'linear' }}
-                    className="bg-[#F09BB0] text-[#141022] py-2 font-serif text-xl sm:text-3xl font-semibold tracking-widest whitespace-nowrap text-center"
-                  >
-                    LAUGHS · CHATS · WIN STREAKS · 2026 · LAUGHS · CHATS · WIN STREAKS · 2026
-                  </motion.div>
-                  <motion.div
-                    initial={{ x: '4%' }}
-                    animate={{ x: '-14%' }}
-                    transition={{ duration: 2.5, ease: 'linear' }}
-                    className="bg-[#F5BA72] text-[#141022] py-2 font-hand text-2xl sm:text-4xl font-semibold tracking-wide whitespace-nowrap text-center"
-                  >
-                    stepping into 2027 · stepping into 2027 · stepping into 2027
-                  </motion.div>
-                </div>
-
-                <motion.div
-                  initial={{ scale: 0.5, opacity: 0, rotate: 6 }}
-                  animate={{ scale: 1, opacity: 1, rotate: -2 }}
-                  transition={{ ...SPRING_POP, delay: 0.16 }}
-                  className="relative z-10 bg-[#141022]/90 border-2 border-[#FFF3E3] px-7 py-5 rounded-lg shadow-[6px_6px_0_#7EB8A6] text-center"
+                <p
+                  className="text-[11px] uppercase tracking-[0.26em] text-champagne mb-4"
+                  style={{ textShadow: '0 2px 10px rgba(14,10,28,0.9)' }}
                 >
-                  <h2 className="font-serif text-4xl sm:text-6xl font-semibold text-ink">
-                    Four Wishes
-                  </h2>
-                  <p className="font-hand text-2xl text-champagne mt-1">
-                    for your 2027
-                  </p>
+                  2026 Highlights
+                </p>
+                <motion.div
+                  initial={{ x: 26 }}
+                  animate={{ x: -26 }}
+                  transition={{ duration: 4.1, ease: 'easeInOut' }}
+                  className="w-full max-w-3xl grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-5 px-2 will-change-transform"
+                >
+                  {giftData.memories.items.slice(0, 3).map((mem, i) => (
+                    <motion.div
+                      key={mem.id}
+                      initial={{ opacity: 0, y: 28 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ ...SPRING_TIGHT, delay: i * 0.12 }}
+                      className="bg-[#FFF3E3] text-[#141022] p-2.5 sm:p-4 pb-3.5 sm:pb-6 rounded-sm shadow-[0_16px_34px_-14px_rgba(8,5,18,0.88)]"
+                    >
+                      <div className="bg-[#1D172C] text-[#FFF3E3] px-3 py-2.5 sm:p-4 rounded-[2px] sm:min-h-[138px] flex flex-col justify-center">
+                        <p className="text-[10px] uppercase tracking-[0.18em] text-[#F5BA72] mb-1">
+                          {mem.season}
+                        </p>
+                        <h3 className="font-hand text-xl sm:text-2xl leading-tight">
+                          {mem.title}
+                        </h3>
+                      </div>
+                      <p className="mt-2 text-xs sm:text-[13px] leading-snug text-[#2B2038] font-medium line-clamp-2 sm:line-clamp-none">
+                        {mem.caption}
+                      </p>
+                    </motion.div>
+                  ))}
                 </motion.div>
               </motion.section>
             )}
@@ -628,8 +619,8 @@ export function KineticEdit({
                 key="s7"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                exit={{ opacity: 0, y: -32 }}
-                transition={{ duration: 0.3, ease: EASE_SMOOTH }}
+                exit={{ opacity: 0, y: -30 }}
+                transition={{ duration: 0.3, ease: EASE_OUT_EXPO }}
                 className="text-center max-w-lg px-4"
               >
                 <p className="text-xs uppercase tracking-[0.24em] text-[#F5BA72] font-medium mb-3">
@@ -637,105 +628,114 @@ export function KineticEdit({
                 </p>
                 <div className="overflow-hidden mb-5 py-1">
                   <motion.h2
-                    initial={{ y: '105%' }}
+                    initial={{ y: '108%' }}
                     animate={{ y: '0%' }}
-                    transition={{ duration: 0.55, ease: EASE_SMOOTH }}
-                    className="font-serif text-6xl sm:text-9xl font-semibold tracking-tight text-ink leading-none"
-                    style={{ textShadow: STICKER_SHADOW('#F5BA72') }}
+                    transition={{ duration: 0.56, ease: EASE_OUT_EXPO }}
+                    className="font-serif text-6xl sm:text-9xl font-semibold tracking-tight text-ink leading-none will-change-transform"
+                    style={{ textShadow: ECHO_SHADOW('#F5BA72') }}
                   >
                     SOFT
                   </motion.h2>
                 </div>
                 <motion.p
-                  initial={{ opacity: 0, y: 16 }}
+                  initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.3, duration: 0.42, ease: EASE_SMOOTH }}
-                  className="text-base sm:text-lg text-ink leading-relaxed max-w-md mx-auto bg-[#141022]/74 border border-[#F5BA72]/40 rounded-xl px-5 py-4"
+                  transition={{ delay: 0.28, duration: 0.42, ease: EASE_OUT_EXPO }}
+                  className="text-base sm:text-lg text-ink leading-relaxed max-w-md mx-auto bg-[#141022]/78 border border-[#F5BA72]/40 rounded-xl px-5 py-4"
                 >
                   {giftData.wishes.items[0].message}
                 </motion.p>
               </motion.section>
             )}
 
-            {/* 8: Wish 02 — Diagonal whip slam */}
+            {/* 8: Wish 02 — Diagonal whip-snap + SVG slash accent */}
             {scene === 8 && (
               <motion.section
                 key="s8"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                exit={{ opacity: 0, x: 90 }}
-                transition={{ duration: 0.28, ease: EASE_SMOOTH }}
+                exit={{ opacity: 0, x: 80 }}
+                transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
                 className="text-center max-w-lg px-4"
               >
                 <p className="text-xs uppercase tracking-[0.24em] text-[#F09BB0] font-medium mb-3">
                   Wish 02
                 </p>
-                <motion.h2
-                  initial={{ x: -130, skewX: -24, opacity: 0 }}
-                  animate={{ x: 0, skewX: 0, opacity: 1 }}
-                  transition={{ duration: 0.48, ease: EASE_SNAP }}
-                  className="font-serif text-6xl sm:text-9xl font-semibold tracking-tight text-ink leading-none mb-5"
-                  style={{ textShadow: STICKER_SHADOW('#F09BB0') }}
-                >
-                  BRAVE
-                </motion.h2>
+                <div className="relative inline-block mb-5">
+                  <motion.h2
+                    initial={{ x: -110, skewX: -20, opacity: 0 }}
+                    animate={{ x: 0, skewX: 0, opacity: 1 }}
+                    transition={{ duration: 0.46, ease: EASE_SNAP }}
+                    className="font-serif text-6xl sm:text-9xl font-semibold tracking-tight text-ink leading-none will-change-transform"
+                    style={{ textShadow: ECHO_SHADOW('#F09BB0') }}
+                  >
+                    BRAVE
+                  </motion.h2>
+                  <motion.div
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ delay: 0.3, duration: 0.44, ease: EASE_OUT_EXPO }}
+                    style={{ transformOrigin: 'left' }}
+                    className="h-1 bg-[#F09BB0] mt-1 rounded-full"
+                  />
+                </div>
                 <motion.p
-                  initial={{ opacity: 0, x: 32 }}
+                  initial={{ opacity: 0, x: 24 }}
                   animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.26, duration: 0.42, ease: EASE_SMOOTH }}
-                  className="text-base sm:text-lg text-ink leading-relaxed max-w-md mx-auto bg-[#141022]/74 border border-[#F09BB0]/40 rounded-xl px-5 py-4"
+                  transition={{ delay: 0.26, duration: 0.42, ease: EASE_OUT_EXPO }}
+                  className="text-base sm:text-lg text-ink leading-relaxed max-w-md mx-auto bg-[#141022]/78 border border-[#F09BB0]/40 rounded-xl px-5 py-4"
                 >
                   {giftData.wishes.items[1].message}
                 </motion.p>
               </motion.section>
             )}
 
-            {/* 9: Wish 03 — Elastic per-letter pop wave */}
+            {/* 9: Wish 03 — Harmonic elastic letter bounce wave */}
             {scene === 9 && (
               <motion.section
                 key="s9"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                exit={{ opacity: 0, scale: 1.18 }}
-                transition={{ duration: 0.3, ease: EASE_SMOOTH }}
+                exit={{ opacity: 0, scale: 1.16 }}
+                transition={{ duration: 0.3, ease: EASE_OUT_EXPO }}
                 className="text-center max-w-lg px-4"
               >
                 <p className="text-xs uppercase tracking-[0.24em] text-[#7EB8A6] font-medium mb-3">
                   Wish 03
                 </p>
-                <h2 className="flex items-center justify-center gap-1 sm:gap-2 mb-5">
+                <h2 className="flex items-center justify-center gap-1.5 sm:gap-2.5 mb-5">
                   {['J', 'O', 'Y'].map((ch, i) => (
                     <motion.span
                       key={ch}
-                      initial={{ y: -56, opacity: 0, scale: 0.5, rotate: i === 1 ? 10 : -10 }}
-                      animate={{ y: 0, opacity: 1, scale: 1, rotate: i === 1 ? -2 : 2 }}
-                      transition={{ ...SPRING_POP, delay: i * 0.12 }}
-                      className="font-serif text-7xl sm:text-9xl font-semibold text-ink inline-block leading-none"
-                      style={{ textShadow: STICKER_SHADOW('#7EB8A6') }}
+                      initial={{ y: -52, opacity: 0, scale: 0.55 }}
+                      animate={{ y: 0, opacity: 1, scale: 1 }}
+                      transition={{ ...SPRING_ELASTIC, delay: i * 0.11 }}
+                      className="font-serif text-7xl sm:text-9xl font-semibold text-ink inline-block leading-none will-change-transform"
+                      style={{ textShadow: ECHO_SHADOW('#7EB8A6') }}
                     >
                       {ch}
                     </motion.span>
                   ))}
                 </h2>
                 <motion.p
-                  initial={{ opacity: 0, scale: 0.92 }}
+                  initial={{ opacity: 0, scale: 0.94 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.36, duration: 0.4, ease: EASE_SMOOTH }}
-                  className="text-base sm:text-lg text-ink leading-relaxed max-w-md mx-auto bg-[#141022]/74 border border-[#7EB8A6]/40 rounded-xl px-5 py-4"
+                  transition={{ delay: 0.34, duration: 0.4, ease: EASE_OUT_EXPO }}
+                  className="text-base sm:text-lg text-ink leading-relaxed max-w-md mx-auto bg-[#141022]/78 border border-[#7EB8A6]/40 rounded-xl px-5 py-4"
                 >
                   {giftData.wishes.items[2].message}
                 </motion.p>
               </motion.section>
             )}
 
-            {/* 10: Wish 04 — Concentric ripple bloom + calm glide */}
+            {/* 10: Wish 04 — Calm concentric ring bloom */}
             {scene === 10 && (
               <motion.section
                 key="s10"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, scale: 0.94 }}
-                transition={{ duration: 0.4, ease: EASE_SMOOTH }}
+                transition={{ duration: 0.4, ease: EASE_OUT_EXPO }}
                 className="relative text-center max-w-lg px-4"
               >
                 {[0, 1].map((r) => (
@@ -743,48 +743,48 @@ export function KineticEdit({
                     key={r}
                     aria-hidden="true"
                     initial={{ scale: 0.4, opacity: 0 }}
-                    animate={{ scale: 1.45 + r * 0.32, opacity: 0.25 }}
-                    transition={{ delay: r * 0.24, duration: 1.4, ease: EASE_SMOOTH }}
-                    className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-56 h-56 sm:w-72 sm:h-72 rounded-full border border-[#C9A4E8]"
+                    animate={{ scale: 1.45 + r * 0.3, opacity: 0.24 }}
+                    transition={{ delay: r * 0.24, duration: 1.4, ease: EASE_OUT_EXPO }}
+                    className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-56 h-56 sm:w-72 sm:h-72 rounded-full border border-[#C9A4E8] will-change-transform"
                   />
                 ))}
                 <p className="relative z-10 text-xs uppercase tracking-[0.24em] text-[#C9A4E8] font-medium mb-3">
                   Wish 04
                 </p>
                 <motion.h2
-                  initial={{ opacity: 0, scale: 0.88, y: 12 }}
+                  initial={{ opacity: 0, scale: 0.9, y: 12 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
-                  transition={{ duration: 0.72, ease: EASE_SMOOTH }}
+                  transition={{ duration: 0.72, ease: EASE_OUT_EXPO }}
                   className="relative z-10 font-serif text-6xl sm:text-9xl font-semibold tracking-tight text-ink leading-none mb-5"
-                  style={{ textShadow: STICKER_SHADOW('#C9A4E8') }}
+                  style={{ textShadow: ECHO_SHADOW('#C9A4E8') }}
                 >
                   PEACE
                 </motion.h2>
                 <motion.p
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.32, duration: 0.55, ease: EASE_SMOOTH }}
-                  className="relative z-10 text-base sm:text-lg text-ink leading-relaxed max-w-md mx-auto bg-[#141022]/74 border border-[#C9A4E8]/40 rounded-xl px-5 py-4"
+                  transition={{ delay: 0.3, duration: 0.5, ease: EASE_OUT_EXPO }}
+                  className="relative z-10 text-base sm:text-lg text-ink leading-relaxed max-w-md mx-auto bg-[#141022]/78 border border-[#C9A4E8]/40 rounded-xl px-5 py-4"
                 >
                   {giftData.wishes.items[3].message}
                 </motion.p>
               </motion.section>
             )}
 
-            {/* 11: Centerpiece letter unfold */}
+            {/* 11: Clean accordion letter unfold */}
             {scene === 11 && (
               <motion.section
                 key="s11"
-                initial={{ opacity: 0, scaleY: 0.25 }}
+                initial={{ opacity: 0, scaleY: 0.3 }}
                 animate={{ opacity: 1, scaleY: 1 }}
-                exit={{ opacity: 0, scale: 0.94 }}
-                transition={{ duration: 0.5, ease: EASE_SMOOTH }}
-                className="w-full max-w-lg bg-[#171326]/86 border border-[#FFF3E3]/16 rounded-2xl p-7 sm:p-10 text-center shadow-[0_24px_56px_-18px_rgba(8,5,18,0.85)]"
+                exit={{ opacity: 0, scale: 0.95 }}
+                transition={{ duration: 0.48, ease: EASE_OUT_EXPO }}
+                className="w-full max-w-lg bg-[#171326]/88 border border-[#FFF3E3]/16 rounded-2xl p-7 sm:p-10 text-center shadow-[0_24px_56px_-18px_rgba(8,5,18,0.85)] will-change-transform"
               >
                 <motion.p
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
-                  transition={{ delay: 0.25 }}
+                  transition={{ delay: 0.22 }}
                   className="text-[11px] uppercase tracking-[0.22em] text-champagne mb-4"
                 >
                   {giftData.letter.date}
@@ -792,7 +792,7 @@ export function KineticEdit({
                 <motion.h2
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.32, duration: 0.42, ease: EASE_SMOOTH }}
+                  transition={{ delay: 0.3, duration: 0.42, ease: EASE_OUT_EXPO }}
                   className="font-serif text-3xl sm:text-4xl font-medium text-ink leading-tight mb-5"
                 >
                   {giftData.letter.title}
@@ -800,15 +800,15 @@ export function KineticEdit({
                 <motion.p
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.48, duration: 0.46, ease: EASE_SMOOTH }}
+                  transition={{ delay: 0.44, duration: 0.46, ease: EASE_OUT_EXPO }}
                   className="text-[15px] sm:text-base text-ink/90 leading-relaxed mb-7"
                 >
                   {giftData.letter.paragraphs[2]}
                 </motion.p>
                 <motion.p
-                  initial={{ opacity: 0, scale: 0.9 }}
+                  initial={{ opacity: 0, scale: 0.92 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.72, duration: 0.4, ease: EASE_SMOOTH }}
+                  transition={{ delay: 0.68, duration: 0.38, ease: EASE_OUT_EXPO }}
                   className="font-hand text-3xl text-champagne"
                 >
                   {giftData.letter.closing}
@@ -816,45 +816,44 @@ export function KineticEdit({
               </motion.section>
             )}
 
-            {/* 12: Framed centerpiece finale ("I'll buy you weekly diamond pass") */}
+            {/* 12: Finale spotlight frame with animated pathLength border + gift */}
             {scene === 12 && (
               <motion.section
                 key="s12"
-                initial={{ opacity: 0, scale: 0.86 }}
+                initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.52, ease: EASE_SMOOTH }}
+                transition={{ duration: 0.5, ease: EASE_OUT_EXPO }}
                 className="relative w-full max-w-md text-center"
               >
-                {giftRevealed && (
-                  <motion.svg
-                    viewBox="0 0 400 400"
-                    aria-hidden="true"
-                    initial={{ scale: 0.4, opacity: 0, rotate: 0 }}
-                    animate={{ scale: 1.55, opacity: 0.38, rotate: 30 }}
-                    transition={{ duration: 1.3, ease: EASE_SMOOTH }}
-                    className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 sm:w-[460px] sm:h-[460px]"
-                  >
-                    {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg) => (
-                      <line
-                        key={deg}
-                        x1="200"
-                        y1="200"
-                        x2="200"
-                        y2="10"
-                        stroke="#F5BA72"
-                        strokeWidth="4"
-                        transform={`rotate(${deg} 200 200)`}
-                      />
-                    ))}
-                  </motion.svg>
-                )}
-
                 <motion.div
-                  animate={{ scale: giftRevealed ? 1.04 : 1, rotate: giftRevealed ? 0 : -1 }}
-                  transition={{ duration: 0.55, ease: EASE_SMOOTH }}
-                  className="relative z-10 bg-[#FFF3E3] text-[#141022] p-5 sm:p-7 pb-8 rounded-sm shadow-[0_24px_58px_-16px_rgba(8,5,18,0.9)]"
+                  animate={{ scale: giftRevealed ? 1.03 : 1 }}
+                  transition={{ duration: 0.5, ease: EASE_OUT_EXPO }}
+                  className="relative bg-[#FFF3E3] text-[#141022] p-5 sm:p-7 pb-8 rounded-sm shadow-[0_24px_58px_-16px_rgba(8,5,18,0.9)]"
                 >
-                  <div className="bg-[#171326] text-[#FFF3E3] rounded-[2px] px-6 py-10 sm:py-12 flex flex-col items-center justify-center min-h-[240px]">
+                  <div className="relative bg-[#171326] text-[#FFF3E3] rounded-[2px] px-6 py-10 sm:py-12 flex flex-col items-center justify-center min-h-[240px]">
+                    {giftRevealed && (
+                      <svg
+                        viewBox="0 0 320 220"
+                        preserveAspectRatio="none"
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-2 w-[calc(100%-16px)] h-[calc(100%-16px)]"
+                      >
+                        <motion.rect
+                          x="2"
+                          y="2"
+                          width="316"
+                          height="216"
+                          rx="2"
+                          fill="none"
+                          stroke="#F5BA72"
+                          strokeWidth="2.5"
+                          initial={{ pathLength: 0, opacity: 0 }}
+                          animate={{ pathLength: 1, opacity: 1 }}
+                          transition={{ duration: 0.85, ease: EASE_OUT_EXPO }}
+                        />
+                      </svg>
+                    )}
+
                     {!giftRevealed ? (
                       <>
                         <h2 className="font-serif text-3xl sm:text-4xl font-medium mb-6">
@@ -870,11 +869,11 @@ export function KineticEdit({
                       </>
                     ) : (
                       <motion.h2
-                        initial={{ opacity: 0, scale: 0.65, rotate: -4 }}
-                        animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                        transition={SPRING_POP}
-                        className="font-serif text-3xl sm:text-4xl font-semibold text-ink leading-snug"
-                        style={{ textShadow: STICKER_SHADOW('#F09BB0') }}
+                        initial={{ opacity: 0, scale: 0.72 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={SPRING_TIGHT}
+                        className="relative z-10 font-serif text-3xl sm:text-4xl font-semibold text-ink leading-snug"
+                        style={{ textShadow: ECHO_SHADOW('#F09BB0') }}
                       >
                         {giftData.voucher.giftHeadline}
                       </motion.h2>
@@ -889,7 +888,7 @@ export function KineticEdit({
           </AnimatePresence>
         </motion.main>
 
-        {/* Bottom timeline playback bar with live scaleX fill */}
+        {/* Bottom edit timeline with GPU scaleX progress fill */}
         <footer className="relative z-30 px-4 sm:px-7 py-3 bg-[#141022]/78 border-t border-[#FFF3E3]/14 shrink-0">
           <div className="max-w-xl mx-auto flex items-center gap-2 sm:gap-3">
             <button
@@ -939,7 +938,7 @@ export function KineticEdit({
                             : { duration: 0.2 }
                         }
                         style={{ transformOrigin: 'left' }}
-                        className="absolute inset-0 bg-champagne"
+                        className="absolute inset-0 bg-champagne will-change-transform"
                       />
                     )}
                   </span>
