@@ -3,7 +3,7 @@ import { AnimatePresence } from 'framer-motion';
 import { giftData } from './data/giftData';
 import { MagicCircleCountdown } from './components/MagicCircleCountdown';
 import { GiftBoxStage } from './components/GiftBoxStage';
-import { FlashcardDeck } from './components/FlashcardDeck';
+import { KineticEdit } from './components/KineticEdit';
 import { IslandBackdrop } from './components/IslandBackdrop';
 
 function isBeforeUnlock(): boolean {
@@ -123,7 +123,7 @@ export function App() {
             )}
           </div>
         ) : (
-          <FlashcardDeck
+          <KineticEdit
             key="keepsake"
             isPreviewing={isPreviewing}
             onRewrap={handleRewrap}
