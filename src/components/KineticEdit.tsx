@@ -87,6 +87,8 @@ export function KineticEdit({
   const activePlay = playing && !prefersReduced && !isFinale;
 
   const go = useCallback((delta: number) => {
+    setMatchIdx(0);
+    setLyricIdx(0);
     setScene((prev) => {
       const next = Math.max(0, Math.min(TOTAL_SCENES - 1, prev + delta));
       if (next >= TOTAL_SCENES - 1) setPlaying(false);
@@ -95,6 +97,8 @@ export function KineticEdit({
   }, []);
 
   const jumpTo = (i: number) => {
+    setMatchIdx(0);
+    setLyricIdx(0);
     setScene(i);
     if (i >= TOTAL_SCENES - 1) setPlaying(false);
   };
@@ -113,6 +117,8 @@ export function KineticEdit({
     const ms = SCENE_DURATIONS[scene];
     if (!ms) return;
     const id = window.setTimeout(() => {
+      setMatchIdx(0);
+      setLyricIdx(0);
       setScene((prev) => {
         const next = Math.min(TOTAL_SCENES - 1, prev + 1);
         if (next >= TOTAL_SCENES - 1) setPlaying(false);
