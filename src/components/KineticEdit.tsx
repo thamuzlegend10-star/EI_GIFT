@@ -39,7 +39,7 @@ const SCENE_DURATIONS = [
   4600, // 7: Wish 02: diagonal whip-snap + slash line ("BOLD")
   4600, // 8: Wish 03: harmonic per-letter bounce wave ("JOY")
   4600, // 9: Wish 04: calm concentric ring bloom ("CALM")
-  11500, // 10: Folded letter sheet (3 paragraphs revealed one by one)
+  24000, // 10: Folded letter sheet (3 paragraphs revealed slowly one by one)
   0,    // 11: Finale receipt-style gift reveal
 ];
 
@@ -166,8 +166,8 @@ export function KineticEdit({
       return () => timers.forEach((id) => window.clearTimeout(id));
     }
     if (scene === 10 && activePlay) {
-      const t1 = window.setTimeout(() => setLetterStep(1), Math.round(3500 * speed.mult));
-      const t2 = window.setTimeout(() => setLetterStep(2), Math.round(7100 * speed.mult));
+      const t1 = window.setTimeout(() => setLetterStep(1), Math.round(8000 * speed.mult));
+      const t2 = window.setTimeout(() => setLetterStep(2), Math.round(16000 * speed.mult));
       return () => {
         window.clearTimeout(t1);
         window.clearTimeout(t2);
@@ -765,10 +765,10 @@ export function KineticEdit({
             {scene === 10 && (
               <motion.section
                 key="s10"
-                initial={{ opacity: 0, y: 64 }}
+                initial={{ opacity: 0, y: 36 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -24 }}
-                transition={{ duration: 0.62, ease: EASE_OUT_EXPO }}
+                exit={{ opacity: 0, y: -20 }}
+                transition={{ duration: 0.95, ease: EASE_OUT_EXPO }}
                 className="w-full max-w-lg bg-[#F6EFE2] text-[#1A1526] border border-[#FFF3E3]/50 rounded-[4px] p-6 sm:p-10 shadow-[0_24px_56px_-18px_rgba(4,2,10,0.88)] will-change-transform"
               >
                 <div className="flex items-baseline justify-between border-b border-[#1A1526]/16 pb-3 mb-5">
@@ -788,10 +788,10 @@ export function KineticEdit({
                   <AnimatePresence mode="wait">
                     <motion.p
                       key={letterStep}
-                      initial={{ opacity: 0, y: 12 }}
+                      initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -10 }}
-                      transition={{ duration: 0.36, ease: EASE_OUT_EXPO }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.68, ease: EASE_OUT_EXPO }}
                       className="text-[15px] sm:text-base text-[#2E2538] leading-[1.75]"
                     >
                       {giftData.letter.paragraphs[letterStep]}
