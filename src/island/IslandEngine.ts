@@ -164,6 +164,8 @@ export class IslandEngine {
   private nextStar = 4.5;
 
   private rafId = 0;
+  private resizeObserver: ResizeObserver | null = null;
+  private resizeTimers: number[] = [];
   private lastTs = 0;
   private elapsed = 0;
   private destroyed = false;
@@ -285,6 +287,13 @@ export class IslandEngine {
 
   private bindEvents() {
     window.addEventListener('resize', this.handleResize);
+    window.addEventListener('orientationchange', this.handleFullscreenResize);
+    document.addEventListener('fullscreenchange', this.handleFullscreenResize);
+    window.visualViewport?.addEventListener('resize', this.handleResize);
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(this.handleResize);
+      this.resizeObserver.observe(this.displayCanvas);
+    }
     if (this.ambient) return;
     window.addEventListener('keydown', this.handleKey);
     this.displayCanvas.addEventListener('pointerdown', this.handlePointerDown);
@@ -296,7 +305,14 @@ export class IslandEngine {
   destroy() {
     this.destroyed = true;
     window.cancelAnimationFrame(this.rafId);
+    for (const id of this.resizeTimers) window.clearTimeout(id);
+    this.resizeTimers = [];
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
     window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('orientationchange', this.handleFullscreenResize);
+    document.removeEventListener('fullscreenchange', this.handleFullscreenResize);
+    window.visualViewport?.removeEventListener('resize', this.handleResize);
     if (this.ambient) return;
     window.removeEventListener('keydown', this.handleKey);
     this.displayCanvas.removeEventListener('pointerdown', this.handlePointerDown);
@@ -305,25 +321,56 @@ export class IslandEngine {
     this.displayCanvas.removeEventListener('wheel', this.handleWheel);
   }
 
-  private handleResize = () => this.resize();
+  private handleResize = () => this.resize(false);
 
-  resize() {
-    const w = this.displayCanvas.clientWidth || window.innerWidth;
-    const h = this.displayCanvas.clientHeight || window.innerHeight;
-    if (this.ambient) {
-      this.zoom = w >= 1400 && h >= 840 ? 3 : 2;
+  // Fullscreen exit can settle asynchronously and blank Chromium 2D buffers.
+  private handleFullscreenResize = () => {
+    this.resize(true);
+    for (const delay of [120, 360]) {
+      this.resizeTimers.push(
+        window.setTimeout(() => {
+          if (!this.destroyed) this.resize(true);
+        }, delay)
+      );
     }
-    this.displayCanvas.width = w;
-    this.displayCanvas.height = h;
-    this.displayCtx.imageSmoothingEnabled = false;
-    this.buffer.width = Math.max(120, Math.ceil(w / this.zoom) + 2);
-    this.buffer.height = Math.max(80, Math.ceil(h / this.zoom) + 2);
-    this.ctx.imageSmoothingEnabled = false;
-    if (this.ambient) {
-      this.camX = this.buffer.width < 320 ? 18 : -18;
-      this.camY = 172;
+  };
+
+  resize(force = false) {
+    const rawW = this.displayCanvas.clientWidth || window.innerWidth;
+    const rawH = this.displayCanvas.clientHeight || window.innerHeight;
+    const w = Math.round(rawW);
+    const h = Math.round(rawH);
+    if (w <= 0 || h <= 0) return;
+
+    const nextZoom = this.ambient ? (w >= 1400 && h >= 840 ? 3 : 2) : this.zoom;
+    const nextBw = Math.max(120, Math.ceil(w / nextZoom) + 2);
+    const nextBh = Math.max(80, Math.ceil(h / nextZoom) + 2);
+    const changed =
+      this.displayCanvas.width !== w ||
+      this.displayCanvas.height !== h ||
+      this.zoom !== nextZoom ||
+      this.buffer.width !== nextBw ||
+      this.buffer.height !== nextBh;
+
+    if (changed || force) {
+      this.zoom = nextZoom;
+      if (this.displayCanvas.width !== w) this.displayCanvas.width = w;
+      if (this.displayCanvas.height !== h) this.displayCanvas.height = h;
+      this.displayCtx.imageSmoothingEnabled = false;
+      if (this.buffer.width !== nextBw || this.buffer.height !== nextBh) {
+        this.buffer.width = nextBw;
+        this.buffer.height = nextBh;
+        this.skyDirty = true;
+      }
+      this.ctx.imageSmoothingEnabled = false;
+      if (this.ambient) {
+        this.camX = this.buffer.width < 320 ? 18 : -18;
+        this.camY = 172;
+      }
+      this.lastTs = performance.now();
+      this.renderWorld();
+      this.blitToScreen();
     }
-    this.skyDirty = true;
   }
 
   private handleKey = (e: KeyboardEvent) => {
@@ -441,16 +488,17 @@ export class IslandEngine {
     }
 
     const isMobile = this.buffer.width < 320;
+    const spawnSpanX = isMobile ? this.buffer.width + 60 : 460;
     const maxP = isRain ? (isMobile ? 95 : 190) : isSnow ? (isMobile ? 80 : 155) : isMobile ? 42 : 85;
     if (this.particles.length < maxP) {
-      // Multi-depth sakura petals / autumn maple leaves that briefly settle
+      // Multi-depth sakura petals / autumn maple leaves spawned across visible viewport
       if ((this.season === 'spring' || this.season === 'autumn') && !isRain) {
-        if (Math.random() < (isWindy ? 0.85 : 0.38)) {
+        if (Math.random() < (isWindy ? 0.85 : 0.48)) {
           const depth = Math.random() < 0.32 ? 0 : Math.random() < 0.75 ? 1 : 2;
           this.particles.push({
-            x: (Math.random() - 0.5) * 460 + this.camX - (isWindy ? 75 : 0),
-            y: this.camY - 130 + Math.random() * 250,
-            z: 54 + Math.random() * 34,
+            x: (Math.random() - 0.5) * spawnSpanX + this.camX - (isWindy ? 75 : 0),
+            y: this.camY - 120 + Math.random() * 230,
+            z: 50 + Math.random() * 34,
             vx: wind + Math.random() * 9,
             vy: 5 + Math.random() * 6,
             vz: -(8.5 + depth * 2.4 + Math.random() * 4.5),
@@ -490,12 +538,12 @@ export class IslandEngine {
         });
       }
 
-      // Golden glowing fireflies at dusk & night
+      // Golden glowing fireflies at dusk & night (centered on visible camera)
       if ((this.timeOfDay === 'night' || this.timeOfDay === 'dusk') && !isRain) {
-        if (Math.random() < 0.25) {
+        if (Math.random() < 0.36) {
           this.particles.push({
-            x: (Math.random() - 0.5) * 260,
-            y: 110 + Math.random() * 200,
+            x: this.camX + (Math.random() - 0.5) * (isMobile ? 210 : 280),
+            y: 110 + Math.random() * 190,
             z: 6 + Math.random() * 24,
             vx: (Math.random() - 0.5) * 9,
             vy: (Math.random() - 0.5) * 5,
@@ -1264,6 +1312,8 @@ export class IslandEngine {
     if (this.terrainDirty) this.bakeTerrain();
 
     const c = this.ctx;
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
     const bw = this.buffer.width;
     const bh = this.buffer.height;
     const grade = getTimeGrade(this.timeOfDay);
@@ -1578,8 +1628,11 @@ export class IslandEngine {
   }
 
   private blitToScreen() {
+    if (this.displayCanvas.width <= 0 || this.displayCanvas.height <= 0) return;
     const fracX = this.camX - Math.floor(this.camX);
     const fracY = this.camY - Math.floor(this.camY);
+    this.displayCtx.globalAlpha = 1;
+    this.displayCtx.globalCompositeOperation = 'source-over';
     this.displayCtx.imageSmoothingEnabled = false;
     this.displayCtx.drawImage(
       this.buffer,

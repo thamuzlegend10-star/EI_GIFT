@@ -23,15 +23,15 @@ export function IslandBackdrop() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-0 z-0 pointer-events-none overflow-hidden bg-[#19314A]"
+      className="fixed inset-0 z-0 pointer-events-none overflow-hidden bg-gradient-to-b from-[#232046] via-[#6E3E66] to-[#19314A]"
     >
       <canvas
         ref={canvasRef}
         className="w-full h-full block"
         style={{ imageRendering: 'pixelated' }}
       />
-      {/* Warm twilight scrim so foreground cards and serif text stay crisp */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#120D0A]/36 via-[#120D0A]/48 to-[#120D0A]/72" />
+      {/* Light warm twilight scrim so animation shines vividly behind crisp text */}
+      <div className="absolute inset-0 bg-gradient-to-b from-[#120D0A]/18 via-[#120D0A]/28 to-[#120D0A]/48" />
     </motion.div>
   );
 }
