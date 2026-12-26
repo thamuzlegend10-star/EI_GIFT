@@ -34,9 +34,9 @@ export const giftData = {
     title: 'To another year of being glad you exist.',
     date: 'January 1, 2027',
     paragraphs: [
-      'Another year has turned its page, and if there is one constant I am endlessly grateful for, it is having you in my life. Looking back at 2026, it was not just the big milestones that mattered—it was the random voice notes, the late-night laughs, and the quiet comfort of knowing you are always just a message away.',
-      'You have a rare way of making ordinary days feel lighter for everyone around you. I hope you give yourself half as much grace and warmth this year as you so effortlessly give to the people you love.',
-      'May 2027 bring you slow Sunday mornings, work that excites you, adventures that surprise you, and peace that stays long after the fireworks fade. Whatever this year holds, I am cheering for you from the front row.',
+      'Another year has turned its page, and if there is one constant I am endlessly grateful for, it is having you in my life. Looking back at 2026, it was not just the big milestones that mattered—it was the random chats, the dumb jokes, and the comfort of knowing you are always one message away.',
+      'You have a rare way of making heavy school days feel lighter for everyone around you. I hope you give yourself half as much grace and warmth this year as you so effortlessly give to the people around you.',
+      'May 2027 bring you easy weekends, classes that do not drain you, small wins you feel proud of, and peace that stays long after the fireworks fade. Whatever high school throws at us next, I am cheering for you from the front row.',
     ],
     closing: 'Happy New Year, my friend.',
     signature: 'With all my gratitude',
@@ -52,14 +52,14 @@ export const giftData = {
         season: 'Spring 2026',
         title: 'Talks That Lasted Too Long',
         caption:
-          'Every time we said "just a quick chat" and somehow ended up solving half of life hours later.',
+          'Every time we said "just a quick chat" and somehow ended up laughing about everything hours later.',
       },
       {
         id: 'mem-2',
         season: 'Summer 2026',
         title: 'Zero Plans, Best Days',
         caption:
-          'Proof that the best afternoons never need an itinerary—just good company and easy laughs.',
+          'Proof that the best afternoons never need a plan—just good company and easy laughs.',
       },
       {
         id: 'mem-3',
@@ -88,7 +88,7 @@ export const giftData = {
         title: 'Soft Mornings',
         prompt: 'Tap to unseal',
         message:
-          'I wish you unhurried mornings with warm sunlight, good coffee, and zero alarms when you need rest most.',
+          'I wish you slow weekend mornings, zero alarms when you need rest most, and plenty of good sleep after busy school weeks.',
       },
       {
         id: 'wish-2',
@@ -104,7 +104,7 @@ export const giftData = {
         title: 'Unfiltered Joy',
         prompt: 'Tap to unseal',
         message:
-          'More belly laughs, spontaneous dinner plans, and days where you forget to check your phone because you are too happy.',
+          'More belly laughs between classes, clean win streaks, and days where you forget to check the clock because you are too happy.',
       },
       {
         id: 'wish-4',
@@ -120,11 +120,11 @@ export const giftData = {
   voucher: {
     eyebrow: 'Chapter IV · The Gift',
     title: 'One last thing, just for you.',
-    passTitle: '2027 Friendship Pass',
-    giftHeadline: 'Dinner, Dessert & Our Next Adventure — On Me',
+    passTitle: '2027 MLBB Gift Pass',
+    giftHeadline: 'Mobile Legends Weekly Diamond Pass — On Me',
     giftDescription:
-      'Redeemable anytime in 2027. Pick your favorite spot, a movie night, or a weekend coffee crawl—no occasion needed, no expiry date.',
-    redeemCode: 'NEWYEAR-2027-YOURS',
+      'Redeemable anytime in 2027. Just send me your User ID, Server ID, and this code—I will top up your Weekly Diamond Pass for your next skin or rank push.',
+    redeemCode: 'MLBB-2027-WDP',
     ctaUnseal: 'Reveal Your Gift',
     ctaClaimed: 'Gift Unsealed · Valid All 2027',
   },
