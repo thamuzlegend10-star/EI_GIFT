@@ -257,7 +257,7 @@ export function KineticEdit({
                 transition={{ duration: 0.34, ease: EASE_OUT_EXPO }}
                 className="text-center max-w-2xl"
               >
-                <div className="flex flex-wrap items-baseline justify-center gap-x-3 sm:gap-x-5 overflow-hidden py-1 mb-3">
+                <div className="flex flex-wrap items-baseline justify-center gap-x-3 sm:gap-x-5 overflow-hidden py-3 mb-2">
                   {['Happy', 'New', 'Year,'].map((word, i) => (
                     <motion.span
                       key={word}
@@ -359,9 +359,12 @@ export function KineticEdit({
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, scale: 1.12 }}
                 transition={{ duration: 0.34, ease: EASE_OUT_EXPO }}
-                className="text-center max-w-xl px-3"
+                className="text-center max-w-2xl px-3"
               >
-                <p className="text-[11px] uppercase tracking-[0.26em] text-champagne mb-4">
+                <p
+                  className="text-[11px] uppercase tracking-[0.26em] text-champagne font-medium mb-4"
+                  style={{ textShadow: '0 2px 10px rgba(14,10,28,0.95)' }}
+                >
                   In 2026
                 </p>
                 <div className="flex flex-col items-center">
@@ -371,15 +374,15 @@ export function KineticEdit({
                   >
                     You
                   </span>
-                  <div className="h-14 sm:h-16 flex items-center justify-center overflow-hidden">
+                  <div className="min-h-[68px] sm:min-h-[78px] w-full flex items-center justify-center py-2">
                     <AnimatePresence mode="wait">
                       <motion.p
                         key={matchIdx}
-                        initial={{ y: 24, opacity: 0 }}
+                        initial={{ y: 18, opacity: 0 }}
                         animate={{ y: 0, opacity: 1 }}
-                        exit={{ y: -24, opacity: 0 }}
+                        exit={{ y: -18, opacity: 0 }}
                         transition={{ duration: 0.24, ease: EASE_SNAP }}
-                        className="font-hand text-2xl sm:text-4xl text-[#FFF3E3] bg-[#141022]/74 border border-[#F09BB0]/38 rounded-lg px-4 py-1.5"
+                        className="font-hand text-2xl sm:text-4xl leading-snug text-[#FFF3E3] bg-[#141022]/82 border border-[#F09BB0]/45 rounded-lg px-5 py-2.5 text-balance"
                       >
                         {MATCH_LINES[matchIdx]}
                       </motion.p>
@@ -647,7 +650,7 @@ export function KineticEdit({
                 <p className="text-xs uppercase tracking-[0.24em] text-[#F5BA72] font-medium mb-3">
                   Wish 01
                 </p>
-                <div className="overflow-hidden mb-5 py-1">
+                <div className="overflow-hidden mb-5 py-3">
                   <motion.h2
                     initial={{ y: '108%' }}
                     animate={{ y: '0%' }}
