@@ -398,43 +398,47 @@ export function MagicCircleCountdown({
             </svg>
           </motion.div>
 
-          {/* Shimenawa rope & white shide talismans parting left/right at stage 4 */}
+          {/* Connected shimenawa dome arch with smooth horizontal seam & pleated paper shide */}
           <motion.div
-            animate={breakStage >= 4 ? { x: -74, opacity: 0, rotate: -10 } : { x: 0, opacity: 1, rotate: 0 }}
+            animate={breakStage >= 4 ? { x: -64, opacity: 0, rotate: -6 } : { x: 0, opacity: 1, rotate: 0 }}
             transition={{ duration: 1.0, ease: EASE_SMOOTH }}
-            className="pointer-events-none absolute left-3 top-[12%] z-20"
+            className="pointer-events-none absolute top-[17.5%] left-[18%] w-[32%] z-20"
             aria-hidden="true"
           >
-            <svg viewBox="0 0 60 80" className="w-12 h-16 sm:w-14 sm:h-20">
-              <path d="M4,8 Q28,2 56,14" fill="none" stroke="#F5BA72" strokeWidth="5" strokeLinecap="round" />
-              <path d="M22,10 L14,26 L26,28 L16,46 L28,48 L18,68" fill="#FFF3E3" stroke="#D5BFC8" strokeWidth="1" />
+            <svg viewBox="0 0 120 56" className="w-full h-auto overflow-visible">
+              <path d="M4,34 Q54,6 120,6" fill="none" stroke="#F5BA72" strokeWidth="4.5" strokeLinecap="round" />
+              <path d="M4,34 Q54,6 120,6" fill="none" stroke="#FFF3E3" strokeWidth="1" strokeDasharray="4 6" strokeOpacity="0.6" />
+              <path d="M36,21 L44,21 L41,30 L34,30 Z M34,30 L42,30 L39,40 L31,40 Z" fill="#FFF3E3" fillOpacity="0.92" stroke="#D5BFC8" strokeWidth="0.9" strokeLinejoin="round" />
+              <path d="M78,10 L86,10 L83,20 L76,20 Z M76,20 L84,20 L81,31 L73,31 Z" fill="#FFF3E3" fillOpacity="0.92" stroke="#D5BFC8" strokeWidth="0.9" strokeLinejoin="round" />
             </svg>
           </motion.div>
           <motion.div
-            animate={breakStage >= 4 ? { x: 74, opacity: 0, rotate: 10 } : { x: 0, opacity: 1, rotate: 0 }}
+            animate={breakStage >= 4 ? { x: 64, opacity: 0, rotate: 6 } : { x: 0, opacity: 1, rotate: 0 }}
             transition={{ duration: 1.0, ease: EASE_SMOOTH }}
-            className="pointer-events-none absolute right-3 top-[12%] z-20"
+            className="pointer-events-none absolute top-[17.5%] right-[18%] w-[32%] z-20"
             aria-hidden="true"
           >
-            <svg viewBox="0 0 60 80" className="w-12 h-16 sm:w-14 sm:h-20">
-              <path d="M56,8 Q32,2 4,14" fill="none" stroke="#F5BA72" strokeWidth="5" strokeLinecap="round" />
-              <path d="M38,10 L46,26 L34,28 L44,46 L32,48 L42,68" fill="#FFF3E3" stroke="#D5BFC8" strokeWidth="1" />
+            <svg viewBox="0 0 120 56" className="w-full h-auto overflow-visible">
+              <path d="M0,6 Q66,6 116,34" fill="none" stroke="#F5BA72" strokeWidth="4.5" strokeLinecap="round" />
+              <path d="M0,6 Q66,6 116,34" fill="none" stroke="#FFF3E3" strokeWidth="1" strokeDasharray="4 6" strokeOpacity="0.6" />
+              <path d="M34,10 L42,10 L44,20 L37,20 Z M36,20 L44,20 L47,31 L39,31 Z" fill="#FFF3E3" fillOpacity="0.92" stroke="#D5BFC8" strokeWidth="0.9" strokeLinejoin="round" />
+              <path d="M76,21 L84,21 L86,30 L79,30 Z M78,30 L86,30 L89,40 L81,40 Z" fill="#FFF3E3" fillOpacity="0.92" stroke="#D5BFC8" strokeWidth="0.9" strokeLinejoin="round" />
             </svg>
           </motion.div>
 
-          {/* Subtle vermilion torii silhouette capping the lantern core */}
+          {/* Hanging sakura tassel knot anchored directly on bottom rim of lantern disc */}
           <motion.svg
-            viewBox="0 0 120 42"
+            viewBox="0 0 40 52"
             aria-hidden="true"
-            animate={breakStage >= 4 ? { y: -28, opacity: 0 } : { y: 0, opacity: 0.9 }}
+            animate={breakStage >= 4 ? { y: 36, opacity: 0 } : { y: 0, opacity: 1 }}
             transition={{ duration: 0.9, ease: EASE_SMOOTH }}
-            className="pointer-events-none absolute top-[15%] w-24 sm:w-28 h-auto"
+            className="pointer-events-none absolute top-[76.5%] w-8 sm:w-9 h-auto z-20"
           >
-            <path d="M12 10 Q60 2 108 10 L105 16 Q60 9 15 16 Z" fill="#F09BB0" />
-            <rect x="24" y="18" width="72" height="5" rx="1.5" fill="#DC5D6C" />
-            <rect x="34" y="13" width="6" height="24" fill="#DC5D6C" />
-            <rect x="80" y="13" width="6" height="24" fill="#DC5D6C" />
-            <rect x="55" y="12" width="10" height="10" rx="1" fill="#141022" stroke="#F5BA72" strokeWidth="1.5" />
+            <circle cx="20" cy="8" r="5" fill="none" stroke="#F09BB0" strokeWidth="2.5" />
+            <circle cx="14" cy="8" r="4" fill="none" stroke="#F5BA72" strokeWidth="2" />
+            <circle cx="26" cy="8" r="4" fill="none" stroke="#F5BA72" strokeWidth="2" />
+            <line x1="20" y1="13" x2="20" y2="24" stroke="#F5BA72" strokeWidth="2" />
+            <path d="M16,24 L24,24 L26,48 L20,44 L14,48 Z" fill="#F09BB0" fillOpacity="0.85" />
           </motion.svg>
 
           {/* Per-stage lantern ripple (stages 2-4) */}
@@ -467,7 +471,7 @@ export function MagicCircleCountdown({
           />
 
           {/* Center readout or in-place reveal */}
-          <div className="relative z-10 text-center px-3 pt-4">
+          <div className="relative z-10 text-center px-3">
             {!isBreaking ? (
               <CountdownReadout onUnlocked={startBreakSequence} />
             ) : breakStage < 5 ? (
@@ -514,12 +518,12 @@ export function MagicCircleCountdown({
         <motion.div
           animate={{ opacity: breakStage >= 5 ? 0 : 1 }}
           transition={{ duration: 0.65 }}
-          className="relative z-10 text-center mt-5 sm:mt-8 max-w-xs sm:max-w-sm"
+          className="relative z-10 text-center mt-5 sm:mt-8 max-w-sm sm:max-w-lg px-2"
         >
-          <h1 className="font-serif text-2xl sm:text-3xl font-medium text-ink mb-1.5 sm:mb-2">
+          <h1 className="font-serif text-2xl sm:text-3xl font-medium text-ink mb-1.5 sm:mb-2 text-balance">
             A gift for a precious person
           </h1>
-          <p className="text-xs sm:text-sm text-taupe leading-relaxed">
+          <p className="text-xs sm:text-sm text-taupe leading-relaxed text-balance">
             The seal opens automatically at midnight on January 1, 2027.
           </p>
         </motion.div>
