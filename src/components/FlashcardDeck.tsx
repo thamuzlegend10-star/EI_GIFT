@@ -2,10 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, type PanInfo } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import {
-  Check,
   ChevronLeft,
   ChevronRight,
-  Copy,
   Gem,
   RotateCcw,
   Sparkles,
@@ -105,7 +103,6 @@ export function FlashcardDeck({
   const [direction, setDirection] = useState(1);
   const [unsealedWishes, setUnsealedWishes] = useState<string[]>([]);
   const [giftRevealed, setGiftRevealed] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   const total = cards.length;
   const current = cards[index];
@@ -159,16 +156,6 @@ export function FlashcardDeck({
       origin: { y: 0.65 },
       colors: ['#F5BA72', '#F09BB0', '#7EB8A6', '#FFF3E3'],
     });
-  };
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(giftData.voucher.redeemCode);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2200);
-    } catch {
-      setCopied(false);
-    }
   };
 
   const cardTilt =
@@ -450,31 +437,9 @@ export function FlashcardDeck({
                         <h2 className="font-serif text-2xl sm:text-3xl text-ink leading-snug mb-3">
                           {giftData.voucher.giftHeadline}
                         </h2>
-                        <p className="text-sm text-taupe leading-relaxed max-w-xs mx-auto mb-6">
+                        <p className="text-sm text-taupe leading-relaxed max-w-xs mx-auto">
                           {giftData.voucher.giftDescription}
                         </p>
-                        <div className="inline-flex items-center gap-3 rounded-xl border border-dashed border-champagne/65 bg-champagne-soft/60 px-4 py-2.5">
-                          <span className="text-xs uppercase tracking-[0.18em] text-ink font-semibold tabular-nums">
-                            {giftData.voucher.redeemCode}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={handleCopy}
-                            aria-label="Copy gift code"
-                            className="text-taupe hover:text-ink transition-colors cursor-pointer"
-                          >
-                            {copied ? (
-                              <Check className="w-4 h-4 text-champagne" />
-                            ) : (
-                              <Copy className="w-4 h-4" />
-                            )}
-                          </button>
-                        </div>
-                        {copied && (
-                          <p className="mt-2 text-xs text-champagne">
-                            Copied — send with your MLBB ID!
-                          </p>
-                        )}
                       </motion.div>
                     )}
                   </div>

@@ -120,12 +120,11 @@ export const giftData = {
   voucher: {
     eyebrow: 'Chapter IV · The Gift',
     title: 'One last thing, just for you.',
-    passTitle: '2027 MLBB Gift Pass',
-    giftHeadline: 'Mobile Legends Weekly Diamond Pass — On Me',
+    passTitle: 'A Small Gift',
+    giftHeadline: "I'll buy you a Mobile Legends Weekly Diamond Pass",
     giftDescription:
-      'Redeemable anytime in 2027. Just send me your User ID, Server ID, and this code—I will top up your Weekly Diamond Pass for your next skin or rank push.',
-    redeemCode: 'MLBB-2027-WDP',
+      'No code or occasion needed—just text me whenever you want it.',
     ctaUnseal: 'Reveal Your Gift',
-    ctaClaimed: 'Gift Unsealed · Valid All 2027',
+    ctaClaimed: 'Gift Unsealed',
   },
 };
