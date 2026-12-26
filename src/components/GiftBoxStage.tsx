@@ -22,11 +22,11 @@ export function GiftBoxStage({ onOpen }: GiftBoxStageProps) {
           className="pointer-events-none absolute -inset-6 rounded-full bg-[radial-gradient(circle,rgba(227,168,87,0.16)_0%,rgba(217,127,112,0.1)_45%,transparent_72%)]"
         />
         {/* Cozy scrapbook journal cover */}
-        <div className="relative bg-[#150E0B]/76 backdrop-blur-sm border border-[#F7EDE2]/15 rounded-2xl px-6 py-12 sm:px-14 sm:py-16 text-center shadow-[0_24px_60px_-20px_rgba(0,0,0,0.75)]">
+        <div className="relative bg-[#150E0B]/84 border border-[#F7EDE2]/15 rounded-2xl px-6 py-12 sm:px-14 sm:py-16 text-center shadow-[0_24px_60px_-20px_rgba(0,0,0,0.75)]">
           {/* Washi tape strip at the top */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 w-28 h-6 bg-[#D97F70]/45 border border-[#F7EDE2]/15 -rotate-2 backdrop-blur-[1px]"
+            className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 w-28 h-6 bg-[#D97F70]/50 border border-[#F7EDE2]/15 -rotate-2"
           />
 
           {/* Stitched inner frame */}

@@ -21,7 +21,7 @@ export function ChapterLetter() {
           <span className="font-hand text-lg text-taupe">{letter.date}</span>
         </div>
 
-        <article className="relative bg-[#150E0B]/78 backdrop-blur-sm border border-[#F7EDE2]/14 rounded-2xl px-7 py-10 sm:px-14 sm:py-16 shadow-[0_20px_50px_-24px_rgba(0,0,0,0.7)]">
+        <article className="relative bg-[#150E0B]/84 border border-[#F7EDE2]/14 rounded-2xl px-7 py-10 sm:px-14 sm:py-16 shadow-[0_20px_50px_-24px_rgba(0,0,0,0.7)]">
           {/* Corner washi tape */}
           <div
             aria-hidden="true"

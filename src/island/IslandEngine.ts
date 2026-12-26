@@ -8,7 +8,7 @@ import {
   getPaddyColor,
   getTimeGrade,
 } from './palette';
-import { ITEM_MAP, getSprite } from './sprites';
+import { ITEM_MAP, type SpriteCanvas, getSprite } from './sprites';
 import {
   PADDY_BOUNDS,
   type PlacedObject,
@@ -17,7 +17,6 @@ import {
   createInitialWorld,
   tileIndex,
 } from './world';
-import { islandAudio } from './audio';
 
 export const TILE_W = 32;
 export const TILE_H = 16;
@@ -84,6 +83,23 @@ interface PaddyClump {
   tall: number;
 }
 
+interface CachedObj {
+  wx: number;
+  wy: number;
+  tx: number;
+  ty: number;
+  isWatermill: boolean;
+  frames: SpriteCanvas[];
+}
+
+interface StaticLight {
+  lx: number;
+  ly: number;
+  gy: number;
+  r: number;
+  br: number;
+}
+
 function hashP(x: number, y: number): number {
   let h = (x * 374761393 + y * 668265263) | 0;
   h = ((h ^ (h >> 13)) * 1274126177) | 0;
@@ -105,6 +121,7 @@ export class IslandEngine {
   private skyCanvas: HTMLCanvasElement;
   private terrainCanvas: HTMLCanvasElement;
   private lightCanvas: HTMLCanvasElement;
+  private sunbeamCanvas: HTMLCanvasElement;
   private cloudCanvas: HTMLCanvasElement;
   private glowSprite: HTMLCanvasElement;
   private bounceSprite: HTMLCanvasElement;
@@ -121,7 +138,8 @@ export class IslandEngine {
   private pondTiles: Array<[number, number, number, number]> = [];
   private grassTufts: Array<[number, number, number, number, string]> = [];
   private paddyClumps: PaddyClump[] = [];
-  private lightsBuf: Array<[number, number, number, number, number]> = [];
+  private cachedObjects: CachedObj[] = [];
+  private staticLights: StaticLight[] = [];
 
   private zoom = 3; // integer 2..5
   private camX = 0;
@@ -166,6 +184,7 @@ export class IslandEngine {
     this.skyCanvas = document.createElement('canvas');
     this.terrainCanvas = document.createElement('canvas');
     this.lightCanvas = document.createElement('canvas');
+    this.sunbeamCanvas = document.createElement('canvas');
     this.cloudCanvas = this.buildCloudPattern();
     this.glowSprite = this.buildRadialGlow(56, [
       [0, 'rgba(255, 226, 152, 0.44)'],
@@ -307,63 +326,24 @@ export class IslandEngine {
     this.skyDirty = true;
   }
 
-  setZoom(next: number) {
-    const clamped = Math.max(2, Math.min(5, Math.round(next)));
-    if (clamped === this.zoom) return;
-    this.zoom = clamped;
-    this.resize();
-  }
-
-  getZoom(): number {
-    return this.zoom;
-  }
-
-  setScene(time: TimeOfDay, season: Season, weather: Weather) {
-    const prevSnow = this.season === 'winter' || this.weather === 'snow';
-    const prevRain = this.weather === 'rain';
-    const terrainChanged =
-      this.season !== season ||
-      this.timeOfDay !== time ||
-      prevSnow !== (season === 'winter' || weather === 'snow') ||
-      prevRain !== (weather === 'rain');
-    this.timeOfDay = time;
-    this.season = season;
-    this.weather = weather;
-    this.skyDirty = true;
-    if (terrainChanged) this.terrainDirty = true;
-    islandAudio.setScene(weather, time);
-    islandAudio.playUi();
-  }
-
-  setTimeOfDay(t: TimeOfDay) {
-    this.setScene(t, this.season, this.weather);
-  }
-
-  setSeason(s: Season) {
-    this.setScene(this.timeOfDay, s, this.weather);
-  }
-
-  setWeather(w: Weather) {
-    this.setScene(this.timeOfDay, this.season, w);
-  }
-
-  captureScreenshot() {
-    const url = this.displayCanvas.toDataURL('image/png');
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `ei-gift-island-${this.season}-${this.timeOfDay}.png`;
-    a.click();
-    islandAudio.playUi();
-  }
-
   private handleKey = (e: KeyboardEvent) => {
-    if (e.key === '+' || e.key === '=') this.setZoom(this.zoom + 1);
-    if (e.key === '-' || e.key === '_') this.setZoom(this.zoom - 1);
+    if (e.key === '+' || e.key === '=') {
+      this.zoom = Math.min(5, this.zoom + 1);
+      this.resize();
+    }
+    if (e.key === '-' || e.key === '_') {
+      this.zoom = Math.max(2, this.zoom - 1);
+      this.resize();
+    }
   };
 
   private handleWheel = (e: WheelEvent) => {
     e.preventDefault();
-    this.setZoom(this.zoom + (e.deltaY < 0 ? 1 : -1));
+    const next = Math.max(2, Math.min(5, this.zoom + (e.deltaY < 0 ? 1 : -1)));
+    if (next !== this.zoom) {
+      this.zoom = next;
+      this.resize();
+    }
   };
 
   private handlePointerDown = (e: PointerEvent) => {
@@ -460,7 +440,8 @@ export class IslandEngine {
       this.flashAlpha = 0;
     }
 
-    const maxP = isRain ? 190 : isSnow ? 155 : 105;
+    const isMobile = this.buffer.width < 320;
+    const maxP = isRain ? (isMobile ? 95 : 190) : isSnow ? (isMobile ? 80 : 155) : isMobile ? 42 : 85;
     if (this.particles.length < maxP) {
       // Multi-depth sakura petals / autumn maple leaves that briefly settle
       if ((this.season === 'spring' || this.season === 'autumn') && !isRain) {
@@ -874,6 +855,31 @@ export class IslandEngine {
     lc.fillStyle = vig;
     lc.fillRect(0, 0, bw, bh);
 
+    // Pre-baked soft volumetric sunbeams (drawn in one pass with source-over)
+    this.sunbeamCanvas.width = bw + 80;
+    this.sunbeamCanvas.height = bh;
+    const sc = this.sunbeamCanvas.getContext('2d')!;
+    sc.clearRect(0, 0, this.sunbeamCanvas.width, bh);
+    if (this.weather !== 'rain' && this.weather !== 'snow' && this.season !== 'winter' && this.timeOfDay !== 'night') {
+      sc.fillStyle = grade.sunColor;
+      sc.globalAlpha = this.timeOfDay === 'dusk' ? 0.075 : this.timeOfDay === 'dawn' ? 0.065 : 0.045;
+      const sx = Math.round(bw * grade.sunFracX) + 40;
+      for (const [off, w] of [
+        [-28, 22],
+        [36, 30],
+        [108, 24],
+      ] as const) {
+        sc.beginPath();
+        sc.moveTo(sx + off, 0);
+        sc.lineTo(sx + off + w, 0);
+        sc.lineTo(sx + off + w + 130, bh);
+        sc.lineTo(sx + off + 88, bh);
+        sc.closePath();
+        sc.fill();
+      }
+      sc.globalAlpha = 1;
+    }
+
     this.skyDirty = false;
   }
 
@@ -1203,6 +1209,52 @@ export class IslandEngine {
       }
     }
 
+    // Pre-bake static object soft shadows + cache sprite frames & light pools once
+    const grade = getTimeGrade(this.timeOfDay);
+    const shOffX = this.timeOfDay === 'dawn' ? 6 : this.timeOfDay === 'dusk' ? 7 : this.timeOfDay === 'night' ? 3 : 4;
+    const shOffY = this.timeOfDay === 'noon' ? 1 : 2;
+    c.fillStyle = this.timeOfDay === 'night' ? 'rgba(6, 10, 24, 0.36)' : 'rgba(18, 28, 44, 0.24)';
+
+    this.cachedObjects = [];
+    this.staticLights = [];
+    for (let i = 0; i < this.sortedObjects.length; i++) {
+      const obj = this.sortedObjects[i];
+      const def = ITEM_MAP[obj.id];
+      const tile = this.world.tiles[tileIndex(size, obj.tx, obj.ty)];
+      if (!tile) continue;
+      const [wx, wy] = this.tileToWorld(obj.tx, obj.ty, tile.elev);
+
+      if (def && def.shadowRx > 0) {
+        c.beginPath();
+        c.ellipse(wx + shOffX, wy + TILE_H / 2 + shOffY, def.shadowRx, def.shadowRy, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+
+      const frameCount = obj.id === 'watermill' ? 8 : def && def.frames > 1 ? 4 : 1;
+      const frames: SpriteCanvas[] = new Array(frameCount);
+      for (let f = 0; f < frameCount; f++) {
+        frames[f] = getSprite(obj.id, this.season, grade.lightsOn, obj.variant, obj.facing, f, isSnow, isRain);
+      }
+      this.cachedObjects.push({
+        wx,
+        wy,
+        tx: obj.tx,
+        ty: obj.ty,
+        isWatermill: obj.id === 'watermill',
+        frames,
+      });
+
+      if (grade.lightsOn && def?.emitsLight) {
+        this.staticLights.push({
+          lx: wx + (def.lightOffsetX ?? 0) * (obj.facing % 2 === 1 ? -1 : 1),
+          ly: wy + (def.lightOffsetY ?? -6),
+          gy: wy + TILE_H / 2,
+          r: def.lightRadius ?? 20,
+          br: def.groundBounce ?? 12,
+        });
+      }
+    }
+
     c.restore();
     this.terrainDirty = false;
   }
@@ -1256,13 +1308,13 @@ export class IslandEngine {
     const shimmerFrame = Math.floor(this.elapsed * 3) % 4;
     const windPhase = this.elapsed * (this.weather === 'windy' ? 4.4 : 2.1);
 
-    // 4. Animated refractive water caustics in the koi pond & millstream
+    // 4. Animated refractive water caustics in the koi pond & millstream (single alpha state)
     c.fillStyle = this.timeOfDay === 'night' ? '#4F89A6' : RAMPS.water[3];
+    c.globalAlpha = 0.34;
     for (let i = 0; i < this.pondTiles.length; i++) {
       const [x, y, wx, wy] = this.pondTiles[i];
       const p1 = Math.sin(this.elapsed * 2.2 + x * 1.1 + y * 0.7);
       const p2 = Math.cos(this.elapsed * 1.7 - x * 0.8 + y * 1.3);
-      c.globalAlpha = 0.28 + 0.14 * Math.abs(p1);
       c.fillRect(Math.round(wx - 5 + p1 * 3), Math.round(wy + 6 + p2 * 2), 4, 1);
       c.fillRect(Math.round(wx + 2 - p2 * 3), Math.round(wy + 9 - p1 * 1.5), 3, 1);
     }
@@ -1282,48 +1334,58 @@ export class IslandEngine {
       }
     }
 
-    // 6. Organic waving rice paddy clumps (arched curved stalks + drooping golden autumn panicles!)
+    // 6. Batched waving rice paddy clumps (3 fillStyle passes instead of hundreds)
     const paddyStem = isSnow ? RAMPS.snow[1] : this.season === 'autumn' ? '#C49A3E' : this.season === 'summer' ? '#6EA84B' : '#7CB55A';
     const paddyTip = isSnow ? RAMPS.snow[2] : this.season === 'autumn' ? '#F5CE62' : this.season === 'summer' ? '#A4D168' : '#AEDB78';
     const paddyRoot = isSnow ? '#5B7088' : '#26463B';
-    for (let i = 0; i < this.paddyClumps.length; i++) {
+    const nPaddy = this.paddyClumps.length;
+    c.fillStyle = paddyRoot;
+    for (let i = 0; i < nPaddy; i++) {
+      const pc = this.paddyClumps[i];
+      c.fillRect(Math.round(pc.wx) - 1, Math.round(pc.wy) + 1, 3, 1);
+    }
+    c.fillStyle = paddyStem;
+    for (let i = 0; i < nPaddy; i++) {
+      const pc = this.paddyClumps[i];
+      const px = Math.round(pc.wx);
+      const py = Math.round(pc.wy);
+      c.fillRect(px - 1, py - 1, 1, 2);
+      c.fillRect(px, py - 2, 1, 3);
+      c.fillRect(px + 1, py - 1, 1, 2);
+    }
+    c.fillStyle = paddyTip;
+    const isAutumn = this.season === 'autumn' && !isSnow;
+    for (let i = 0; i < nPaddy; i++) {
       const pc = this.paddyClumps[i];
       const gust = Math.sin(windPhase + pc.tx * 0.65 + pc.ty * 0.45 + pc.phase * 0.35);
       const bend = gust > 0.35 ? 2 : gust < -0.55 ? -1 : gust > -0.1 ? 1 : 0;
       const px = Math.round(pc.wx);
       const py = Math.round(pc.wy);
-      // Submerged dark reflection/root dot in paddy water
-      c.fillStyle = paddyRoot;
-      c.fillRect(px - 1, py + 1, 3, 1);
-      // Multi-blade curved arching stalks
-      c.fillStyle = paddyStem;
-      c.fillRect(px - 1, py - 1, 1, 2);
-      c.fillRect(px, py - 2, 1, 3);
-      c.fillRect(px + 1, py - 1, 1, 2);
-      // Arching leafy tips & drooping grain heads
-      c.fillStyle = paddyTip;
       c.fillRect(px - 1 + bend, py - 3, 1, 2);
       c.fillRect(px + bend, py - pc.tall, 1, 2);
       c.fillRect(px + 1 + bend, py - 2, 1, 1);
-      if (this.season === 'autumn' && !isSnow) {
-        c.fillRect(px + bend + 1, py - pc.tall + 1, 1, 1); // heavy golden grain droop
-      }
+      if (isAutumn) c.fillRect(px + bend + 1, py - pc.tall + 1, 1, 1);
     }
 
-    // 7. Curved 3-blade windy meadow grass tufts
+    // 7. Batched 3-blade windy meadow grass tufts
+    c.fillStyle = 'rgba(20, 42, 34, 0.35)';
     for (let i = 0; i < this.grassTufts.length; i++) {
-      const [x, y, wx, wy, col] = this.grassTufts[i];
-      const sway = Math.sin(windPhase + x * 0.5 + y * 0.4) > 0.25 ? 1 : 0;
-      const gx = Math.round(wx);
-      const gy = Math.round(wy + 8);
-      c.fillStyle = 'rgba(20, 42, 34, 0.35)';
-      c.fillRect(gx - 1, gy + 1, 4, 1);
-      c.fillStyle = col;
-      c.fillRect(gx - 1, gy, 1, 1);
-      c.fillRect(gx - 2 + sway, gy - 1, 1, 1);
-      c.fillRect(gx + 1, gy, 1, 1);
-      c.fillRect(gx + 1 + sway, gy - 2, 1, 2);
-      c.fillRect(gx + 3, gy, 1, 1);
+      const [, , wx, wy] = this.grassTufts[i];
+      c.fillRect(Math.round(wx) - 1, Math.round(wy + 9), 4, 1);
+    }
+    if (this.grassTufts.length > 0) {
+      c.fillStyle = this.grassTufts[0][4];
+      for (let i = 0; i < this.grassTufts.length; i++) {
+        const [x, y, wx, wy] = this.grassTufts[i];
+        const sway = Math.sin(windPhase + x * 0.5 + y * 0.4) > 0.25 ? 1 : 0;
+        const gx = Math.round(wx);
+        const gy = Math.round(wy + 8);
+        c.fillRect(gx - 1, gy, 1, 1);
+        c.fillRect(gx - 2 + sway, gy - 1, 1, 1);
+        c.fillRect(gx + 1, gy, 1, 1);
+        c.fillRect(gx + 1 + sway, gy - 2, 1, 2);
+        c.fillRect(gx + 3, gy, 1, 1);
+      }
     }
 
     // 8. Expanding pond & paddy ripples
@@ -1364,63 +1426,22 @@ export class IslandEngine {
       c.fillRect(Math.round(kx), Math.round(ky + 7), 1, 1);
     }
 
-    // 10. Soft directional shadows + ground lantern bounce pools
-    const shOffX = this.timeOfDay === 'dawn' ? 6 : this.timeOfDay === 'dusk' ? 7 : this.timeOfDay === 'night' ? 3 : 4;
-    const shOffY = this.timeOfDay === 'noon' ? 1 : 2;
-    const size = this.world.size;
-    c.fillStyle = this.timeOfDay === 'night' ? 'rgba(6, 10, 24, 0.36)' : 'rgba(18, 28, 44, 0.24)';
-    for (let i = 0; i < this.sortedObjects.length; i++) {
-      const obj = this.sortedObjects[i];
-      const def = ITEM_MAP[obj.id];
-      if (!def || def.shadowRx <= 0) continue;
-      const tile = this.world.tiles[tileIndex(size, obj.tx, obj.ty)];
-      if (!tile) continue;
-      const [wx, wy] = this.tileToWorld(obj.tx, obj.ty, tile.elev);
-      c.beginPath();
-      c.ellipse(wx + shOffX, wy + TILE_H / 2 + shOffY, def.shadowRx, def.shadowRy, 0, 0, Math.PI * 2);
-      c.fill();
-    }
-
-    // 11. Depth-sorted objects (space-colonized flora, grammar buildings & props)
-    const lights = this.lightsBuf;
-    lights.length = 0;
-
-    for (let i = 0; i < this.sortedObjects.length; i++) {
-      const obj = this.sortedObjects[i];
-      const tile = this.world.tiles[tileIndex(size, obj.tx, obj.ty)];
-      if (!tile) continue;
-      const def = ITEM_MAP[obj.id];
-      const [wx, wy] = this.tileToWorld(obj.tx, obj.ty, tile.elev);
-
-      const frame =
-        obj.id === 'watermill'
-          ? Math.floor(this.elapsed * 6) % 8
-          : def && def.frames > 1
-          ? Math.floor((windPhase + obj.tx * 0.45 + obj.ty * 0.35) * 1.4) & 3
-          : 0;
-
-      const sp = getSprite(
-        obj.id,
-        this.season,
-        grade.lightsOn,
-        obj.variant,
-        obj.facing,
-        frame,
-        isSnow,
-        isRain
-      );
-
+    // 10-11. Depth-sorted cached sprites (shadows pre-baked into terrainCanvas!)
+    const millFrame = Math.floor(this.elapsed * 6) % 8;
+    for (let i = 0; i < this.cachedObjects.length; i++) {
+      const co = this.cachedObjects[i];
+      const fc = co.frames.length;
+      const sp =
+        fc === 1
+          ? co.frames[0]
+          : co.isWatermill
+          ? co.frames[millFrame]
+          : co.frames[Math.floor((windPhase + co.tx * 0.45 + co.ty * 0.35) * 1.4) & 3];
       c.drawImage(
         sp.canvas,
-        Math.round(wx - sp.anchorX),
-        Math.round(wy + TILE_H / 2 - sp.anchorY)
+        Math.round(co.wx - sp.anchorX),
+        Math.round(co.wy + TILE_H / 2 - sp.anchorY)
       );
-
-      if (grade.lightsOn && def?.emitsLight) {
-        const lx = wx + (def.lightOffsetX ?? 0) * (obj.facing % 2 === 1 ? -1 : 1);
-        const ly = wy + (def.lightOffsetY ?? -6);
-        lights.push([lx, ly, wy + TILE_H / 2, def.lightRadius ?? 20, def.groundBounce ?? 12]);
-      }
     }
 
     // 12. Multi-depth particles (petals, smoke, butterflies, rain, splashes, snow, fireflies)
@@ -1490,15 +1511,14 @@ export class IslandEngine {
 
     c.restore();
 
-    // 14. Drifting dithered cloud shadows (multiply blend below horizon)
+    // 14. Drifting dithered cloud shadows (source-over skips expensive mobile multiply)
     if (grade.cloudAlpha > 0) {
+      const hy = Math.round(bh * 0.25);
       c.save();
       c.beginPath();
-      const hy = Math.round(bh * 0.25);
       c.rect(0, hy, bw, bh - hy);
       c.clip();
-      c.globalCompositeOperation = 'multiply';
-      c.globalAlpha = grade.cloudAlpha;
+      c.globalAlpha = grade.cloudAlpha * 0.72;
       const cxOff = Math.round(this.elapsed * 5) % this.cloudCanvas.width;
       const cyOff = Math.round(this.elapsed * 2) % this.cloudCanvas.height;
       for (let y = hy - this.cloudCanvas.height; y < bh + this.cloudCanvas.height; y += this.cloudCanvas.height) {
@@ -1509,28 +1529,9 @@ export class IslandEngine {
       c.restore();
     }
 
-    // 15. Animated volumetric sunbeams (god rays) drifting slowly from top-left sun
+    // 15. Pre-baked volumetric sunbeams swaying gently (single drawImage!)
     if (!isRain && !isSnow && this.timeOfDay !== 'night') {
-      c.save();
-      c.globalCompositeOperation = 'screen';
-      const swayRay = Math.sin(this.elapsed * 0.35) * 14;
-      const sunX = Math.round(bw * grade.sunFracX);
-      c.fillStyle = grade.sunColor;
-      c.globalAlpha = this.timeOfDay === 'dusk' ? 0.09 : this.timeOfDay === 'dawn' ? 0.08 : 0.055;
-      for (const [off, w] of [
-        [-28, 22],
-        [36, 30],
-        [108, 24],
-      ] as const) {
-        c.beginPath();
-        c.moveTo(sunX + off + swayRay * 0.3, 0);
-        c.lineTo(sunX + off + w + swayRay * 0.3, 0);
-        c.lineTo(sunX + off + w + 130 + swayRay, bh);
-        c.lineTo(sunX + off + 88 + swayRay, bh);
-        c.closePath();
-        c.fill();
-      }
-      c.restore();
+      c.drawImage(this.sunbeamCanvas, Math.round(Math.sin(this.elapsed * 0.35) * 14) - 40, 0);
     }
 
     // 16. Hue-shifted multiply shadow grade + rain overcast atmosphere
@@ -1560,17 +1561,16 @@ export class IslandEngine {
       c.fillRect(0, 0, bw, bh);
     }
 
-    // 18. Lantern light + warm ground bounce pools (flickering organically)
-    if (lights.length > 0) {
+    // 18. Lantern light + warm ground bounce pools (pre-computed positions)
+    if (this.staticLights.length > 0) {
       c.save();
       c.translate(ox, oy);
       c.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < lights.length; i++) {
-        const [lx, ly, gy, r, br] = lights[i];
-        const flicker = 0.91 + 0.09 * Math.sin(this.elapsed * 4.7 + i * 2.1);
-        c.globalAlpha = flicker;
-        c.drawImage(this.bounceSprite, Math.round(lx - br * 1.4), Math.round(gy - br * 0.7), br * 2.8, br * 1.4);
-        c.drawImage(this.glowSprite, Math.round(lx - r), Math.round(ly - r), r * 2, r * 2);
+      for (let i = 0; i < this.staticLights.length; i++) {
+        const l = this.staticLights[i];
+        c.globalAlpha = 0.91 + 0.09 * Math.sin(this.elapsed * 4.7 + i * 2.1);
+        c.drawImage(this.bounceSprite, Math.round(l.lx - l.br * 1.4), Math.round(l.gy - l.br * 0.7), l.br * 2.8, l.br * 1.4);
+        c.drawImage(this.glowSprite, Math.round(l.lx - l.r), Math.round(l.ly - l.r), l.r * 2, l.r * 2);
       }
       c.globalAlpha = 1;
       c.restore();

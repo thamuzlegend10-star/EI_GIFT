@@ -50,7 +50,7 @@ export function ChapterVoucher() {
           </h2>
         </div>
 
-        <div className="relative bg-[#150E0B]/78 backdrop-blur-sm border border-[#F7EDE2]/14 rounded-3xl p-6 sm:p-10 text-center overflow-hidden shadow-[0_24px_54px_-22px_rgba(0,0,0,0.75)]">
+        <div className="relative bg-[#150E0B]/84 border border-[#F7EDE2]/14 rounded-3xl p-6 sm:p-10 text-center overflow-hidden shadow-[0_24px_54px_-22px_rgba(0,0,0,0.75)]">
           <div className="border border-dashed border-hairline/80 rounded-2xl p-6 sm:p-10">
           {!revealed ? (
             <div className="py-6">

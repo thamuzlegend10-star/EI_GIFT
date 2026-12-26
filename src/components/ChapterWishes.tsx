@@ -55,8 +55,8 @@ export function ChapterWishes() {
                 onClick={() => toggleWish(wish.id)}
                 className={`relative text-left border rounded-2xl transition-all duration-500 p-6 sm:p-9 min-h-[190px] sm:min-h-[220px] flex flex-col justify-between cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-champagne ${
                   isOpen
-                    ? `bg-[#150E0B]/80 backdrop-blur-sm ${accent.border} ${accent.glow}`
-                    : 'bg-[#1D1511]/68 backdrop-blur-sm border-[#F7EDE2]/14 hover:border-champagne/60 hover:bg-[#241A15]/78'
+                    ? `bg-[#150E0B]/86 ${accent.border} ${accent.glow}`
+                    : 'bg-[#1D1511]/78 border-[#F7EDE2]/14 hover:border-champagne/60 hover:bg-[#241A15]/84'
                 }`}
               >
                 <span

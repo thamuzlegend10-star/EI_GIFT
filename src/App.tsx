@@ -92,7 +92,7 @@ export function App() {
             transition={{ duration: 0.6 }}
           >
             {/* Quiet editorial top navigation */}
-            <header className="sticky top-0 z-40 bg-[#120D0A]/62 backdrop-blur-md border-b border-[#F7EDE2]/12">
+            <header className="sticky top-0 z-40 bg-[#120D0A]/86 border-b border-[#F7EDE2]/12">
               <div className="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
                 <a
                   href="#top"
@@ -153,7 +153,7 @@ export function App() {
               <ChapterVoucher />
             </main>
 
-            <footer className="border-t border-[#F7EDE2]/12 bg-[#120D0A]/52 backdrop-blur-sm mt-12 py-10 px-6">
+            <footer className="border-t border-[#F7EDE2]/12 bg-[#120D0A]/76 mt-12 py-10 px-6">
               <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-taupe">
                 <p className="font-serif italic text-sm">
                   Made with care for 2027 · {giftData.senderName}

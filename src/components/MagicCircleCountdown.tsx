@@ -124,6 +124,10 @@ export function MagicCircleCountdown({
   onUnlockedRef.current = onUnlocked;
 
   const isBreaking = breakStage > 0;
+  const breakStageRef = useRef<BreakStage>(0);
+  useEffect(() => {
+    breakStageRef.current = breakStage;
+  }, [breakStage]);
 
   const startBreakSequence = () => {
     if (breakingStartedRef.current) return;
@@ -180,16 +184,16 @@ export function MagicCircleCountdown({
 
     const makeSprite = (core: string, mid: string, outer: string) => {
       const c = document.createElement('canvas');
-      c.width = 32;
-      c.height = 32;
+      c.width = 24;
+      c.height = 24;
       const sctx = c.getContext('2d');
       if (sctx) {
-        const grad = sctx.createRadialGradient(16, 16, 1, 16, 16, 16);
+        const grad = sctx.createRadialGradient(12, 12, 1, 12, 12, 12);
         grad.addColorStop(0, core);
         grad.addColorStop(0.28, mid);
         grad.addColorStop(1, outer);
         sctx.fillStyle = grad;
-        sctx.fillRect(0, 0, 32, 32);
+        sctx.fillRect(0, 0, 24, 24);
       }
       return c;
     };
@@ -209,11 +213,11 @@ export function MagicCircleCountdown({
     resize();
     window.addEventListener('resize', resize);
 
-    const count = window.innerWidth < 640 ? 20 : 34;
+    const count = window.innerWidth < 640 ? 16 : 28;
     const motes = Array.from({ length: count }, (_, idx) => ({
       x: Math.random() * window.innerWidth,
       y: Math.random() * window.innerHeight,
-      size: 9 + Math.random() * 14,
+      size: 9 + Math.random() * 13,
       vy: -(0.22 + Math.random() * 0.45),
       phase: Math.random() * Math.PI * 2,
       alpha: 0.32 + Math.random() * 0.55,
@@ -229,7 +233,9 @@ export function MagicCircleCountdown({
       const h = canvas.height;
       ctx.clearRect(0, 0, w, h);
 
-      const speedBoost = breakStage > 0 ? 2.4 : 1;
+      const stage = breakStageRef.current;
+      const speedBoost = stage > 0 ? 2.4 : 1;
+      const alphaBoost = stage >= 5 ? 1.35 : 1;
 
       for (let i = 0; i < motes.length; i++) {
         const m = motes[i];
@@ -241,11 +247,8 @@ export function MagicCircleCountdown({
         }
 
         const flicker = 0.72 + 0.28 * Math.sin(t * 0.003 + m.phase);
-        ctx.globalAlpha = Math.min(
-          1,
-          m.alpha * flicker * (breakStage >= 5 ? 1.35 : 1)
-        );
-        ctx.drawImage(m.sprite, m.x, m.y, m.size, m.size);
+        ctx.globalAlpha = Math.min(1, m.alpha * flicker * alphaBoost);
+        ctx.drawImage(m.sprite, Math.round(m.x), Math.round(m.y), m.size, m.size);
       }
       ctx.globalAlpha = 1;
 
@@ -257,7 +260,7 @@ export function MagicCircleCountdown({
       window.cancelAnimationFrame(animId);
       window.removeEventListener('resize', resize);
     };
-  }, [breakStage]);
+  }, []);
 
   return (
     <motion.section
@@ -330,7 +333,7 @@ export function MagicCircleCountdown({
               : { scale: 1, opacity: 1 }
           }
           transition={{ duration: 1.5, ease: [0.22, 1, 0.36, 1] }}
-          className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[155vw] h-[155vw] max-w-[920px] max-h-[920px]"
+          className="gpu-layer pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[155vw] h-[155vw] max-w-[920px] max-h-[920px]"
         >
           <svg
             viewBox="0 0 900 900"
