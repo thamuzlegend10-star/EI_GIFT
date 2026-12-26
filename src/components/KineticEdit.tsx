@@ -29,19 +29,25 @@ const SPRING_TIGHT = { type: 'spring' as const, stiffness: 380, damping: 28, mas
 const SPRING_ELASTIC = { type: 'spring' as const, stiffness: 300, damping: 18, mass: 0.9 };
 
 const SCENE_DURATIONS = [
-  2600, // 0: Masked kinetic opener + ink underline
-  2500, // 1: Vertical odometer roll (2026 -> 2027)
-  3000, // 2: Locked-anchor match cut ("You" stays fixed while lines cut)
-  2700, // 3: Word-by-word karaoke sweep ("You made heavy school days lighter")
-  2700, // 4: Refined blinking eyes + curved arc text
-  2800, // 5: Sweeping bezier ribbon + magnifying lens focus
-  4200, // 6: Crisp horizontal filmstrip parallax pan (3 memory frames)
-  2500, // 7: Wish 01 — baseline mask curtain rise ("SOFT")
-  2500, // 8: Wish 02 — diagonal whip-snap + slash line ("BRAVE")
-  2500, // 9: Wish 03 — harmonic per-letter bounce wave ("JOY")
-  2600, // 10: Wish 04 — calm concentric ring bloom ("PEACE")
-  3800, // 11: Accordion letter unfold centerpiece
+  3800, // 0: Masked kinetic opener + ink underline
+  3800, // 1: Vertical odometer roll (2026 -> 2027)
+  4800, // 2: Locked-anchor match cut ("You" stays fixed while lines cut)
+  4200, // 3: Word-by-word karaoke sweep ("You made heavy days lighter")
+  3800, // 4: Refined blinking eyes + curved arc text
+  4000, // 5: Sweeping bezier ribbon + magnifying lens focus
+  6200, // 6: Crisp horizontal filmstrip parallax pan (3 memory frames)
+  4600, // 7: Wish 01 — baseline mask curtain rise ("SOFT")
+  4600, // 8: Wish 02 — diagonal whip-snap + slash line ("BRAVE")
+  4600, // 9: Wish 03 — harmonic per-letter bounce wave ("JOY")
+  4600, // 10: Wish 04 — calm concentric ring bloom ("PEACE")
+  6000, // 11: Accordion letter unfold centerpiece
   0,    // 12: Finale spotlight frame gift reveal
+];
+
+const SPEEDS = [
+  { label: '1×', mult: 1 },
+  { label: '0.75×', mult: 1.33 },
+  { label: '1.35×', mult: 0.74 },
 ];
 
 const TOTAL_SCENES = SCENE_DURATIONS.length;
@@ -81,10 +87,13 @@ export function KineticEdit({
   const [playing, setPlaying] = useState(!prefersReduced);
   const [matchIdx, setMatchIdx] = useState(0);
   const [lyricIdx, setLyricIdx] = useState(0);
+  const [speedIdx, setSpeedIdx] = useState(0);
   const [giftRevealed, setGiftRevealed] = useState(false);
 
+  const speed = SPEEDS[speedIdx];
   const isFinale = scene >= TOTAL_SCENES - 1;
   const activePlay = playing && !prefersReduced && !isFinale;
+  const sceneMs = Math.round(SCENE_DURATIONS[scene] * speed.mult);
 
   const go = useCallback((delta: number) => {
     setMatchIdx(0);
@@ -113,9 +122,7 @@ export function KineticEdit({
 
   // Master timeline progression (state updated only inside timer callbacks)
   useEffect(() => {
-    if (!activePlay) return;
-    const ms = SCENE_DURATIONS[scene];
-    if (!ms) return;
+    if (!activePlay || !sceneMs) return;
     const id = window.setTimeout(() => {
       setMatchIdx(0);
       setLyricIdx(0);
@@ -124,16 +131,16 @@ export function KineticEdit({
         if (next >= TOTAL_SCENES - 1) setPlaying(false);
         return next;
       });
-    }, ms);
+    }, sceneMs);
     return () => window.clearTimeout(id);
-  }, [scene, activePlay]);
+  }, [scene, activePlay, sceneMs]);
 
   // Sub-beat stepper for Beat 2 (Match Cut) and Beat 3 (Karaoke Sweep)
   useEffect(() => {
     if (prefersReduced) return;
     if (scene === 2) {
-      const t1 = window.setTimeout(() => setMatchIdx(1), 950);
-      const t2 = window.setTimeout(() => setMatchIdx(2), 1900);
+      const t1 = window.setTimeout(() => setMatchIdx(1), Math.round(1600 * speed.mult));
+      const t2 = window.setTimeout(() => setMatchIdx(2), Math.round(3200 * speed.mult));
       return () => {
         window.clearTimeout(t1);
         window.clearTimeout(t2);
@@ -141,11 +148,11 @@ export function KineticEdit({
     }
     if (scene === 3) {
       const timers = [1, 2, 3, 4].map((step) =>
-        window.setTimeout(() => setLyricIdx(step), step * 440)
+        window.setTimeout(() => setLyricIdx(step), Math.round(step * 620 * speed.mult))
       );
       return () => timers.forEach((id) => window.clearTimeout(id));
     }
-  }, [scene, prefersReduced]);
+  }, [scene, prefersReduced, speed.mult]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -204,6 +211,14 @@ export function KineticEdit({
           </div>
 
           <div className="flex items-center gap-1 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setSpeedIdx((i) => (i + 1) % SPEEDS.length)}
+              aria-label={`Change playback speed, currently ${speed.label}`}
+              className="min-h-[44px] px-2.5 text-[11px] font-medium tabular-nums text-champagne hover:text-ink focus-visible:outline-2 focus-visible:outline-champagne rounded-lg cursor-pointer"
+            >
+              {speed.label}
+            </button>
             {isPreviewing && (
               <button
                 type="button"
@@ -591,7 +606,7 @@ export function KineticEdit({
                 <motion.div
                   initial={{ x: 26 }}
                   animate={{ x: -26 }}
-                  transition={{ duration: 4.1, ease: 'easeInOut' }}
+                  transition={{ duration: sceneMs / 1000, ease: 'easeInOut' }}
                   className="w-full max-w-3xl grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-5 px-2 will-change-transform"
                 >
                   {giftData.memories.items.slice(0, 3).map((mem, i) => (
@@ -935,12 +950,12 @@ export function KineticEdit({
                     {i < scene && <span className="absolute inset-0 bg-rose/85" />}
                     {i === scene && (
                       <motion.span
-                        key={`${scene}-${activePlay ? 'p' : 's'}`}
+                        key={`${scene}-${speedIdx}-${activePlay ? 'p' : 's'}`}
                         initial={{ scaleX: activePlay ? 0 : 1 }}
                         animate={{ scaleX: 1 }}
                         transition={
                           activePlay
-                            ? { duration: SCENE_DURATIONS[scene] / 1000, ease: 'linear' }
+                            ? { duration: sceneMs / 1000, ease: 'linear' }
                             : { duration: 0.2 }
                         }
                         style={{ transformOrigin: 'left' }}
