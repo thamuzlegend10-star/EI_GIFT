@@ -25,8 +25,8 @@ export const giftData = {
   cover: {
     headline: 'A quiet keepsake for the year ahead.',
     subheadline:
-      'Before 2027 gets busy, I wanted to leave a few words, memories, and a small promise waiting here for you.',
-    ctaLabel: 'Untie & Open',
+      'Before 2027 gets busy, here are a few notes, memories, and one small gift waiting for you.',
+    ctaLabel: 'Open Keepsake',
   },
 
   letter: {
@@ -34,18 +34,18 @@ export const giftData = {
     title: 'To another year of being glad you exist.',
     date: 'January 1, 2027',
     paragraphs: [
-      'Another year has turned its page, and if there is one constant I am endlessly grateful for, it is having you in my life. Looking back at 2026, it was not just the big milestones that mattered—it was the random chats, the dumb jokes, and the comfort of knowing you are always one message away.',
-      'You have a rare way of making heavy school days feel lighter for everyone around you. I hope you give yourself half as much grace and warmth this year as you so effortlessly give to the people around you.',
-      'May 2027 bring you easy weekends, classes that do not drain you, small wins you feel proud of, and peace that stays long after the fireworks fade. Whatever high school throws at us next, I am cheering for you from the front row.',
+      'Another year turned its page, and if there is one constant I am grateful for, it is having you around. Looking back at 2026, it was not only the big days that mattered, it was the random chats, the dumb jokes, and knowing you were always one message away.',
+      'You have a rare way of making heavy school days feel lighter for everyone around you. I hope you give yourself half as much patience and warmth this year as you give to the people you care about.',
+      'May 2027 bring you easy weekends, classes that do not drain you, small wins you feel proud of, and quiet peace after the fireworks fade. Whatever high school throws at us next, I am cheering for you from the front row.',
     ],
     closing: 'Happy New Year, my friend.',
-    signature: 'With all my gratitude',
+    signature: 'Always in your corner',
   },
 
   memories: {
     eyebrow: 'Chapter II · 2026 Little Notes',
-    title: 'Four moments worth keeping.',
-    subtitle: 'No photos needed—just the things from this year that still make me smile.',
+    title: 'Three moments worth keeping.',
+    subtitle: 'Tap any card to flip it and read the note behind it.',
     items: [
       {
         id: 'mem-1',
@@ -59,7 +59,7 @@ export const giftData = {
         season: 'Summer 2026',
         title: 'Zero Plans, Best Days',
         caption:
-          'Proof that the best afternoons never need a plan—just good company and easy laughs.',
+          'Proof that the best afternoons never need a plan, just good company and easy laughs.',
       },
       {
         id: 'mem-3',
@@ -73,7 +73,7 @@ export const giftData = {
         season: 'Winter 2026',
         title: 'Stepping Into 2027',
         caption:
-          'Closing out 2026 with gratitude—and excited for everything good waiting for you next.',
+          'Closing out 2026 grateful, and looking forward to everything good waiting for you next.',
       },
     ] as MemoryItem[],
   },
@@ -88,7 +88,7 @@ export const giftData = {
         title: 'Soft Mornings',
         prompt: 'Tap to unseal',
         message:
-          'I wish you slow weekend mornings, zero alarms when you need rest most, and plenty of good sleep after busy school weeks.',
+          'Slow weekend mornings, zero alarms when you need rest most, and plenty of good sleep after busy school weeks.',
       },
       {
         id: 'wish-2',
@@ -112,7 +112,7 @@ export const giftData = {
         title: 'Steady Peace',
         prompt: 'Tap to unseal',
         message:
-          'A quiet confidence that everything meant for you will find you right on time—and that you never have to carry anything alone.',
+          'A quiet confidence that everything meant for you arrives on time, and that you never have to carry anything alone.',
       },
     ] as WishItem[],
   },

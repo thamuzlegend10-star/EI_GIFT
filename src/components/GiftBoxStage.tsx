@@ -1,5 +1,4 @@
 import { motion } from 'framer-motion';
-import { ArrowRight } from 'lucide-react';
 import { giftData } from '../data/giftData';
 
 interface GiftBoxStageProps {
@@ -9,56 +8,53 @@ interface GiftBoxStageProps {
 export function GiftBoxStage({ onOpen }: GiftBoxStageProps) {
   return (
     <motion.section
-      initial={{ opacity: 0, y: 16 }}
+      initial={{ opacity: 0, y: 18 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -24, scale: 0.98 }}
-      transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+      exit={{ opacity: 0, y: -22, scale: 0.98 }}
+      transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
       className="min-h-dvh flex items-center justify-center px-5 py-10"
     >
-      <div className="relative w-full max-w-md sm:max-w-xl">
-        {/* Warm candlelight halo behind the scrapbook journal */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -inset-6 rounded-full bg-[radial-gradient(circle,rgba(245,186,114,0.18)_0%,rgba(240,155,176,0.12)_45%,transparent_72%)]"
-        />
-        {/* Cozy scrapbook journal cover */}
-        <div className="relative bg-[#171326]/82 border border-[#FFF3E3]/16 rounded-2xl px-6 py-12 sm:px-14 sm:py-16 text-center shadow-[0_24px_60px_-20px_rgba(10,6,20,0.8)]">
-          {/* Washi tape strip at the top */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 w-28 h-6 bg-[#F09BB0]/45 border border-[#FFF3E3]/20 -rotate-2"
-          />
-
-          {/* Stitched inner frame */}
-          <div className="relative z-10 border border-dashed border-hairline/90 rounded-xl px-4 py-8 sm:px-8 sm:py-10">
-            <p className="font-hand text-xl sm:text-2xl text-champagne mb-2">
+      {/* Tactile washi cover sheet matching the shugi-bukuro seal */}
+      <article className="relative w-full max-w-[390px] sm:max-w-[460px] bg-[#F6EFE2] text-[#1A1526] rounded-[4px] border border-[#FFF3E3]/50 shadow-[0_26px_64px_-22px_rgba(4,2,10,0.88)] px-7 py-10 sm:px-11 sm:py-12">
+        <div className="flex items-start justify-between border-b border-[#1A1526]/16 pb-4 mb-7">
+          <div>
+            <p className="text-[10px] uppercase tracking-[0.2em] text-[#564A5E] font-medium mb-1">
               {giftData.editionLabel}
             </p>
-
-            <h1 className="font-serif text-3xl sm:text-5xl font-normal leading-[1.12] tracking-[-0.01em] text-ink mb-4 sm:mb-5">
-              {giftData.cover.headline}
-            </h1>
-
-            <p className="text-sm sm:text-base text-taupe font-light leading-relaxed max-w-md mx-auto mb-8 sm:mb-10">
-              {giftData.cover.subheadline}
-            </p>
-
-            {/* Tactile pill CTA */}
-            <button
-              type="button"
-              onClick={onOpen}
-              className="group inline-flex items-center justify-center gap-3 min-h-[46px] px-8 py-3.5 rounded-full bg-champagne text-[#141022] text-xs uppercase tracking-[0.2em] font-semibold transition-all duration-300 hover:bg-rose hover:text-[#141022] focus:outline-none focus-visible:ring-2 focus-visible:ring-champagne focus-visible:ring-offset-4 focus-visible:ring-offset-ivory cursor-pointer"
-            >
-              <span>{giftData.cover.ctaLabel}</span>
-              <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-1" />
-            </button>
-
-            <p className="mt-7 sm:mt-8 font-hand text-xl text-taupe">
-              Prepared for {giftData.recipientName}
+            <p className="font-hand text-base text-[#564A5E]">
+              For {giftData.recipientName}
             </p>
           </div>
+          <span
+            aria-hidden="true"
+            className="font-serif text-sm tracking-[0.34em] text-[#B33834] select-none"
+            style={{ writingMode: 'vertical-rl' }}
+          >
+            二〇二七
+          </span>
         </div>
-      </div>
+
+        <h1 className="font-serif text-3xl sm:text-[42px] font-medium leading-[1.16] text-[#1A1526] mb-4 text-balance">
+          {giftData.cover.headline}
+        </h1>
+
+        <p className="text-sm sm:text-[15px] text-[#4B3F52] leading-relaxed mb-8">
+          {giftData.cover.subheadline}
+        </p>
+
+        <div className="flex items-center justify-between border-t border-[#1A1526]/16 pt-5">
+          <span className="w-9 h-9 rounded-[2px] border border-[#B33834] flex items-center justify-center font-serif text-sm font-semibold text-[#B33834] -rotate-3" aria-hidden="true">
+            27
+          </span>
+          <button
+            type="button"
+            onClick={onOpen}
+            className="min-h-[44px] px-7 py-2.5 rounded-[3px] bg-[#1A1526] text-[#F6EFE2] text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-[#B33834] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B33834] transition-colors cursor-pointer"
+          >
+            {giftData.cover.ctaLabel}
+          </button>
+        </div>
+      </article>
     </motion.section>
   );
 }

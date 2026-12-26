@@ -35,13 +35,13 @@ const SCENE_DURATIONS = [
   4200, // 3: Word-by-word karaoke sweep ("You made heavy days lighter")
   3800, // 4: Refined blinking eyes + curved arc text
   4000, // 5: Sweeping bezier ribbon + magnifying lens focus
-  6200, // 6: Crisp horizontal filmstrip parallax pan (3 memory frames)
+  7500, // 6: Interactive 3D flip memory cards
   4600, // 7: Wish 01 — baseline mask curtain rise ("SOFT")
   4600, // 8: Wish 02 — diagonal whip-snap + slash line ("BRAVE")
   4600, // 9: Wish 03 — harmonic per-letter bounce wave ("JOY")
   4600, // 10: Wish 04 — calm concentric ring bloom ("PEACE")
-  6000, // 11: Accordion letter unfold centerpiece
-  0,    // 12: Finale spotlight frame gift reveal
+  11500, // 11: Folded letter sheet (3 paragraphs revealed one by one)
+  0,    // 12: Finale receipt-style gift reveal
 ];
 
 const SPEEDS = [
@@ -59,7 +59,7 @@ const SCENE_LABELS = [
   'Lyrics',
   'Look',
   'Focus',
-  'Strip',
+  'Notes',
   'Soft',
   'Brave',
   'Joy',
@@ -87,6 +87,8 @@ export function KineticEdit({
   const [playing, setPlaying] = useState(!prefersReduced);
   const [matchIdx, setMatchIdx] = useState(0);
   const [lyricIdx, setLyricIdx] = useState(0);
+  const [letterStep, setLetterStep] = useState(0);
+  const [flippedIds, setFlippedIds] = useState<string[]>([]);
   const [speedIdx, setSpeedIdx] = useState(0);
   const [giftRevealed, setGiftRevealed] = useState(false);
 
@@ -98,6 +100,7 @@ export function KineticEdit({
   const go = useCallback((delta: number) => {
     setMatchIdx(0);
     setLyricIdx(0);
+    setLetterStep(0);
     setScene((prev) => {
       const next = Math.max(0, Math.min(TOTAL_SCENES - 1, prev + delta));
       if (next >= TOTAL_SCENES - 1) setPlaying(false);
@@ -108,6 +111,7 @@ export function KineticEdit({
   const jumpTo = (i: number) => {
     setMatchIdx(0);
     setLyricIdx(0);
+    setLetterStep(0);
     setScene(i);
     if (i >= TOTAL_SCENES - 1) setPlaying(false);
   };
@@ -116,8 +120,18 @@ export function KineticEdit({
     setGiftRevealed(false);
     setMatchIdx(0);
     setLyricIdx(0);
+    setLetterStep(0);
+    setFlippedIds([]);
     setScene(0);
     setPlaying(!prefersReduced);
+  };
+
+  const toggleFlipCard = (id: string) => {
+    // Pause auto-advance when user flips a memory card to read it
+    setPlaying(false);
+    setFlippedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
   };
 
   // Master timeline progression (state updated only inside timer callbacks)
@@ -126,6 +140,7 @@ export function KineticEdit({
     const id = window.setTimeout(() => {
       setMatchIdx(0);
       setLyricIdx(0);
+      setLetterStep(0);
       setScene((prev) => {
         const next = Math.min(TOTAL_SCENES - 1, prev + 1);
         if (next >= TOTAL_SCENES - 1) setPlaying(false);
@@ -152,7 +167,15 @@ export function KineticEdit({
       );
       return () => timers.forEach((id) => window.clearTimeout(id));
     }
-  }, [scene, prefersReduced, speed.mult]);
+    if (scene === 11 && activePlay) {
+      const t1 = window.setTimeout(() => setLetterStep(1), Math.round(3500 * speed.mult));
+      const t2 = window.setTimeout(() => setLetterStep(2), Math.round(7100 * speed.mult));
+      return () => {
+        window.clearTimeout(t1);
+        window.clearTimeout(t2);
+      };
+    }
+  }, [scene, prefersReduced, speed.mult, activePlay]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -590,7 +613,7 @@ export function KineticEdit({
               </motion.section>
             )}
 
-            {/* 6: Tidy aligned horizontal filmstrip pan (3 memory frames) */}
+            {/* 6: Interactive 3D flip keepsake memory cards */}
             {scene === 6 && (
               <motion.section
                 key="s6"
@@ -601,39 +624,74 @@ export function KineticEdit({
                 className="relative w-full max-w-4xl flex flex-col items-center justify-center"
               >
                 <p
-                  className="text-[11px] uppercase tracking-[0.26em] text-champagne mb-4"
-                  style={{ textShadow: '0 2px 10px rgba(14,10,28,0.9)' }}
+                  className="text-[11px] uppercase tracking-[0.24em] text-champagne font-medium mb-1.5"
+                  style={{ textShadow: '0 2px 10px rgba(14,10,28,0.92)' }}
                 >
                   2026 Highlights
                 </p>
-                <motion.div
-                  initial={{ x: 26 }}
-                  animate={{ x: -26 }}
-                  transition={{ duration: sceneMs / 1000, ease: 'easeInOut' }}
-                  className="w-full max-w-3xl grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-5 px-2 will-change-transform"
+                <p
+                  className="font-hand text-lg text-[#FFF3E3]/90 mb-4"
+                  style={{ textShadow: '0 2px 8px rgba(14,10,28,0.92)' }}
                 >
-                  {giftData.memories.items.slice(0, 3).map((mem, i) => (
-                    <motion.div
-                      key={mem.id}
-                      initial={{ opacity: 0, y: 28 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ ...SPRING_TIGHT, delay: i * 0.12 }}
-                      className="bg-[#FFF3E3] text-[#141022] p-2.5 sm:p-4 pb-3.5 sm:pb-6 rounded-sm shadow-[0_16px_34px_-14px_rgba(8,5,18,0.88)]"
-                    >
-                      <div className="bg-[#1D172C] text-[#FFF3E3] px-3 py-2.5 sm:p-4 rounded-[2px] sm:min-h-[138px] flex flex-col justify-center">
-                        <p className="text-[10px] uppercase tracking-[0.18em] text-[#F5BA72] mb-1">
-                          {mem.season}
-                        </p>
-                        <h3 className="font-hand text-xl sm:text-2xl leading-tight">
-                          {mem.title}
-                        </h3>
-                      </div>
-                      <p className="mt-2 text-xs sm:text-[13px] leading-snug text-[#2B2038] font-medium line-clamp-2 sm:line-clamp-none">
-                        {mem.caption}
-                      </p>
-                    </motion.div>
-                  ))}
-                </motion.div>
+                  {giftData.memories.subtitle}
+                </p>
+                <div className="w-full max-w-3xl grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-5 px-2">
+                  {giftData.memories.items.slice(0, 3).map((mem, i) => {
+                    const flipped = flippedIds.includes(mem.id);
+                    return (
+                      <motion.button
+                        key={mem.id}
+                        type="button"
+                        onClick={() => toggleFlipCard(mem.id)}
+                        aria-pressed={flipped}
+                        aria-label={`${mem.title}. ${flipped ? 'Tap to show front' : 'Tap to flip and read note'}`}
+                        initial={{ opacity: 0, y: 24 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ ...SPRING_TIGHT, delay: i * 0.1 }}
+                        className="relative h-[116px] sm:h-[220px] w-full text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-champagne rounded-[4px]"
+                        style={{ perspective: '900px' }}
+                      >
+                        <motion.div
+                          animate={{ rotateY: flipped ? 180 : 0 }}
+                          transition={{ duration: 0.55, ease: EASE_OUT_EXPO }}
+                          className="relative w-full h-full will-change-transform"
+                          style={{ transformStyle: 'preserve-3d' }}
+                        >
+                          {/* Front: quiet season stamp + handwritten title */}
+                          <div
+                            className="absolute inset-0 bg-[#F6EFE2] text-[#1A1526] rounded-[4px] border border-[#FFF3E3]/40 shadow-[0_14px_30px_-14px_rgba(4,2,10,0.85)] p-4 sm:p-5 flex flex-col justify-between"
+                            style={{ backfaceVisibility: 'hidden' }}
+                          >
+                            <span className="text-[10px] uppercase tracking-[0.2em] text-[#B33834] font-medium">
+                              {mem.season}
+                            </span>
+                            <h3 className="font-hand text-xl sm:text-2xl leading-tight text-[#1A1526]">
+                              {mem.title}
+                            </h3>
+                            <span className="text-[10px] uppercase tracking-[0.16em] text-[#564A5E]">
+                              Tap to flip
+                            </span>
+                          </div>
+                          {/* Back: heartfelt hidden note */}
+                          <div
+                            className="absolute inset-0 bg-[#1B162B] text-[#FFF3E3] rounded-[4px] border border-[#F5BA72]/45 shadow-[0_14px_30px_-14px_rgba(4,2,10,0.85)] p-4 sm:p-5 flex flex-col justify-between"
+                            style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
+                          >
+                            <span className="text-[10px] uppercase tracking-[0.2em] text-[#F5BA72] font-medium">
+                              0{i + 1} · Note
+                            </span>
+                            <p className="text-xs sm:text-sm leading-relaxed text-[#FFF3E3]/92">
+                              {mem.caption}
+                            </p>
+                            <span className="text-[10px] uppercase tracking-[0.16em] text-[#D5BFC8]">
+                              Tap to flip back
+                            </span>
+                          </div>
+                        </motion.div>
+                      </motion.button>
+                    );
+                  })}
+                </div>
               </motion.section>
             )}
 
@@ -795,66 +853,83 @@ export function KineticEdit({
               </motion.section>
             )}
 
-            {/* 11: Clean accordion letter unfold */}
+            {/* 11: Folded washi letter sheet sliding up with paragraph-by-paragraph pace */}
             {scene === 11 && (
               <motion.section
                 key="s11"
-                initial={{ opacity: 0, scaleY: 0.3 }}
-                animate={{ opacity: 1, scaleY: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                transition={{ duration: 0.48, ease: EASE_OUT_EXPO }}
-                className="w-full max-w-lg bg-[#171326]/88 border border-[#FFF3E3]/16 rounded-2xl p-7 sm:p-10 text-center shadow-[0_24px_56px_-18px_rgba(8,5,18,0.85)] will-change-transform"
+                initial={{ opacity: 0, y: 64 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -24 }}
+                transition={{ duration: 0.62, ease: EASE_OUT_EXPO }}
+                className="w-full max-w-lg bg-[#F6EFE2] text-[#1A1526] border border-[#FFF3E3]/50 rounded-[4px] p-6 sm:p-10 shadow-[0_24px_56px_-18px_rgba(4,2,10,0.88)] will-change-transform"
               >
-                <motion.p
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.22 }}
-                  className="text-[11px] uppercase tracking-[0.22em] text-champagne mb-4"
-                >
-                  {giftData.letter.date}
-                </motion.p>
-                <motion.h2
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.3, duration: 0.42, ease: EASE_OUT_EXPO }}
-                  className="font-serif text-3xl sm:text-4xl font-medium text-ink leading-tight mb-5"
-                >
+                <div className="flex items-baseline justify-between border-b border-[#1A1526]/16 pb-3 mb-5">
+                  <span className="text-[10px] uppercase tracking-[0.2em] text-[#B33834] font-medium">
+                    Letter · {letterStep + 1} / {giftData.letter.paragraphs.length}
+                  </span>
+                  <span className="text-[11px] text-[#564A5E]">
+                    {giftData.letter.date}
+                  </span>
+                </div>
+
+                <h2 className="font-serif text-2xl sm:text-3xl font-medium text-[#1A1526] leading-tight mb-4 text-balance">
                   {giftData.letter.title}
-                </motion.h2>
-                <motion.p
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.44, duration: 0.46, ease: EASE_OUT_EXPO }}
-                  className="text-[15px] sm:text-base text-ink/90 leading-relaxed mb-7"
-                >
-                  {giftData.letter.paragraphs[2]}
-                </motion.p>
-                <motion.p
-                  initial={{ opacity: 0, scale: 0.92 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.68, duration: 0.38, ease: EASE_OUT_EXPO }}
-                  className="font-hand text-3xl text-champagne"
-                >
-                  {giftData.letter.closing}
-                </motion.p>
+                </h2>
+
+                <div className="min-h-[120px] sm:min-h-[136px] flex items-center">
+                  <AnimatePresence mode="wait">
+                    <motion.p
+                      key={letterStep}
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      transition={{ duration: 0.36, ease: EASE_OUT_EXPO }}
+                      className="text-[15px] sm:text-base text-[#2E2538] leading-[1.75]"
+                    >
+                      {giftData.letter.paragraphs[letterStep]}
+                    </motion.p>
+                  </AnimatePresence>
+                </div>
+
+                <div className="mt-5 pt-4 border-t border-dashed border-[#1A1526]/18 flex items-center justify-between gap-3">
+                  {letterStep < giftData.letter.paragraphs.length - 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPlaying(false);
+                        setLetterStep((s) => Math.min(giftData.letter.paragraphs.length - 1, s + 1));
+                      }}
+                      className="min-h-[44px] px-4 rounded-[3px] border border-[#1A1526]/30 text-[11px] uppercase tracking-[0.16em] text-[#1A1526] hover:bg-[#1A1526] hover:text-[#F6EFE2] focus-visible:outline-2 focus-visible:outline-[#B33834] transition-colors cursor-pointer"
+                    >
+                      Read next paragraph
+                    </button>
+                  ) : (
+                    <p className="font-hand text-2xl text-[#B33834]">
+                      {giftData.letter.closing}
+                    </p>
+                  )}
+                  <span className="text-[10px] uppercase tracking-[0.16em] text-[#564A5E]">
+                    {giftData.letter.signature}
+                  </span>
+                </div>
               </motion.section>
             )}
 
-            {/* 12: Finale spotlight frame with animated pathLength border + gift */}
+            {/* 12: Finale keepsake receipt / ticket with minimal MLBB gift line */}
             {scene === 12 && (
               <motion.section
                 key="s12"
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.5, ease: EASE_OUT_EXPO }}
-                className="relative w-full max-w-md text-center"
+                initial={{ opacity: 0, scale: 0.92, y: 20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                transition={{ duration: 0.55, ease: EASE_OUT_EXPO }}
+                className="relative w-full max-w-[400px] text-center"
               >
                 <motion.div
-                  animate={{ scale: giftRevealed ? 1.03 : 1 }}
-                  transition={{ duration: 0.5, ease: EASE_OUT_EXPO }}
-                  className="relative bg-[#FFF3E3] text-[#141022] p-5 sm:p-7 pb-8 rounded-sm shadow-[0_24px_58px_-16px_rgba(8,5,18,0.9)]"
+                  animate={{ scale: giftRevealed ? 1.02 : 1 }}
+                  transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
+                  className="relative bg-[#F6EFE2] text-[#1A1526] rounded-[4px] border border-[#FFF3E3]/50 shadow-[0_26px_60px_-18px_rgba(4,2,10,0.92)] p-6 sm:p-8"
                 >
-                  <div className="relative bg-[#171326] text-[#FFF3E3] rounded-[2px] px-6 py-10 sm:py-12 flex flex-col items-center justify-center min-h-[240px]">
+                  <div className="relative bg-[#171326] text-[#FFF3E3] rounded-[3px] px-6 py-10 sm:py-12 flex flex-col items-center justify-center min-h-[240px]">
                     {giftRevealed && (
                       <svg
                         viewBox="0 0 320 220"
@@ -880,32 +955,52 @@ export function KineticEdit({
 
                     {!giftRevealed ? (
                       <>
+                        <p className="text-[10px] uppercase tracking-[0.22em] text-champagne mb-2">
+                          2027 Keepsake
+                        </p>
                         <h2 className="font-serif text-3xl sm:text-4xl font-medium mb-6">
                           {giftData.voucher.passTitle}
                         </h2>
                         <button
                           type="button"
                           onClick={handleRevealGift}
-                          className="min-h-[46px] px-8 py-3 rounded-lg bg-champagne text-[#141022] text-xs uppercase tracking-[0.18em] font-semibold hover:bg-rose focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-champagne transition-colors cursor-pointer"
+                          className="min-h-[46px] px-8 py-3 rounded-[3px] bg-champagne text-[#141022] text-xs uppercase tracking-[0.18em] font-semibold hover:bg-rose focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-champagne transition-colors cursor-pointer"
                         >
                           {giftData.voucher.ctaUnseal}
                         </button>
                       </>
                     ) : (
                       <motion.h2
-                        initial={{ opacity: 0, scale: 0.72 }}
+                        initial={{ opacity: 0, scale: 0.78 }}
                         animate={{ opacity: 1, scale: 1 }}
                         transition={SPRING_TIGHT}
-                        className="relative z-10 font-serif text-3xl sm:text-4xl font-semibold text-ink leading-snug"
+                        className="relative z-10 font-serif text-3xl sm:text-4xl font-semibold text-ink leading-snug text-balance"
                         style={{ textShadow: ECHO_SHADOW('#F09BB0') }}
                       >
                         {giftData.voucher.giftHeadline}
                       </motion.h2>
                     )}
                   </div>
-                  <p className="mt-4 font-hand text-2xl text-[#2B2038]">
-                    {giftRevealed ? 'Happy 2027' : 'Tap to open'}
-                  </p>
+
+                  {/* Receipt footer row with hanko mark & replay trigger */}
+                  <div className="mt-5 pt-4 border-t border-dashed border-[#1A1526]/22 flex items-center justify-between">
+                    <span
+                      aria-hidden="true"
+                      className="w-8 h-8 rounded-[2px] border border-[#B33834] flex items-center justify-center font-serif text-xs font-semibold text-[#B33834] -rotate-3"
+                    >
+                      27
+                    </span>
+                    <span className="font-hand text-xl text-[#2B2038]">
+                      {giftRevealed ? 'Happy 2027' : 'Tap to open'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={replay}
+                      className="min-h-[44px] px-2 text-[10px] uppercase tracking-[0.16em] text-[#564A5E] hover:text-[#B33834] focus-visible:outline-2 focus-visible:outline-[#B33834] rounded cursor-pointer"
+                    >
+                      Replay
+                    </button>
+                  </div>
                 </motion.div>
               </motion.section>
             )}
