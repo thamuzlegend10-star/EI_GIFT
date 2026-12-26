@@ -19,22 +19,64 @@ export function App() {
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isOpened, setIsOpened] = useState(false);
 
-  // Request fullscreen automatically on mount (if allowed) or on first tap/click
+  // Enter fullscreen automatically on mount when allowed, or on first valid mobile/desktop gesture
   useEffect(() => {
-    const enterFullscreen = () => {
-      const el = document.documentElement;
-      if (!document.fullscreenElement && el.requestFullscreen) {
-        el.requestFullscreen().catch(() => {
-          // Silently ignore if browser requires a user gesture
-        });
+    const el = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+    };
+    let entered = false;
+
+    const cleanup = () => {
+      window.removeEventListener('click', tryFullscreen);
+      window.removeEventListener('touchend', tryFullscreen);
+      document.removeEventListener('fullscreenchange', onFsChange);
+    };
+
+    const onFsChange = () => {
+      if (document.fullscreenElement || doc.webkitFullscreenElement) {
+        entered = true;
+        cleanup();
       }
     };
 
-    enterFullscreen();
-    window.addEventListener('pointerdown', enterFullscreen, { once: true });
-    return () => {
-      window.removeEventListener('pointerdown', enterFullscreen);
+    const tryFullscreen = () => {
+      if (entered || document.fullscreenElement || doc.webkitFullscreenElement) {
+        cleanup();
+        return;
+      }
+      if (el.requestFullscreen) {
+        el.requestFullscreen({ navigationUI: 'hide' })
+          .then(() => {
+            entered = true;
+            cleanup();
+          })
+          .catch(() => {
+            // Retry without navigationUI option for older mobile WebViews
+            el.requestFullscreen()
+              .then(() => {
+                entered = true;
+                cleanup();
+              })
+              .catch(() => {});
+          });
+      } else if (el.webkitRequestFullscreen) {
+        Promise.resolve(el.webkitRequestFullscreen())
+          .then(() => {
+            entered = true;
+            cleanup();
+          })
+          .catch(() => {});
+      }
     };
+
+    document.addEventListener('fullscreenchange', onFsChange);
+    window.addEventListener('click', tryFullscreen);
+    window.addEventListener('touchend', tryFullscreen, { passive: true });
+    tryFullscreen();
+    return cleanup;
   }, []);
 
   const handleOpen = () => {

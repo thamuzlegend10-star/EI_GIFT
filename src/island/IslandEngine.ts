@@ -289,7 +289,9 @@ export class IslandEngine {
     window.addEventListener('resize', this.handleResize);
     window.addEventListener('orientationchange', this.handleFullscreenResize);
     document.addEventListener('fullscreenchange', this.handleFullscreenResize);
-    window.visualViewport?.addEventListener('resize', this.handleResize);
+    if (!this.ambient) {
+      window.visualViewport?.addEventListener('resize', this.handleResize);
+    }
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(this.handleResize);
       this.resizeObserver.observe(this.displayCanvas);
@@ -312,7 +314,9 @@ export class IslandEngine {
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('orientationchange', this.handleFullscreenResize);
     document.removeEventListener('fullscreenchange', this.handleFullscreenResize);
-    window.visualViewport?.removeEventListener('resize', this.handleResize);
+    if (!this.ambient) {
+      window.visualViewport?.removeEventListener('resize', this.handleResize);
+    }
     if (this.ambient) return;
     window.removeEventListener('keydown', this.handleKey);
     this.displayCanvas.removeEventListener('pointerdown', this.handlePointerDown);
@@ -342,6 +346,17 @@ export class IslandEngine {
     const h = Math.round(rawH);
     if (w <= 0 || h <= 0) return;
 
+    // Ignore mobile URL-bar height jitter during scroll so the background ratio never jumps
+    if (
+      !force &&
+      this.ambient &&
+      this.displayCanvas.width === w &&
+      this.displayCanvas.height > 0 &&
+      Math.abs(this.displayCanvas.height - h) <= 120
+    ) {
+      return;
+    }
+
     const nextZoom = this.ambient ? (w >= 1400 && h >= 840 ? 3 : 2) : this.zoom;
     const nextBw = Math.max(120, Math.ceil(w / nextZoom) + 2);
     const nextBh = Math.max(80, Math.ceil(h / nextZoom) + 2);
@@ -365,7 +380,7 @@ export class IslandEngine {
       this.ctx.imageSmoothingEnabled = false;
       if (this.ambient) {
         this.camX = this.buffer.width < 320 ? 18 : -18;
-        this.camY = 172;
+        this.camY = this.buffer.height < 260 ? 158 : this.buffer.height > 380 ? 166 : 172;
       }
       this.lastTs = performance.now();
       this.renderWorld();

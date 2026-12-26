@@ -23,7 +23,7 @@ export function IslandBackdrop() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-0 z-0 pointer-events-none overflow-hidden bg-gradient-to-b from-[#232046] via-[#6E3E66] to-[#19314A]"
+      className="fixed inset-x-0 top-0 h-[100lvh] min-h-dvh z-0 pointer-events-none overflow-hidden bg-gradient-to-b from-[#232046] via-[#6E3E66] to-[#19314A]"
     >
       <canvas
         ref={canvasRef}
