@@ -4,10 +4,10 @@ import { Sparkles } from 'lucide-react';
 import { giftData } from '../data/giftData';
 
 const WISH_ACCENTS = [
-  { border: 'border-[#E3A857]/65', text: 'text-[#E3A857]', tape: 'bg-[#E3A857]/45', glow: 'shadow-[0_12px_32px_-16px_rgba(227,168,87,0.3)]' },
-  { border: 'border-[#D97F70]/65', text: 'text-[#D97F70]', tape: 'bg-[#D97F70]/45', glow: 'shadow-[0_12px_32px_-16px_rgba(217,127,112,0.3)]' },
-  { border: 'border-[#9DB08C]/65', text: 'text-[#9DB08C]', tape: 'bg-[#9DB08C]/45', glow: 'shadow-[0_12px_32px_-16px_rgba(157,176,140,0.28)]' },
-  { border: 'border-[#E8BC74]/65', text: 'text-[#E8BC74]', tape: 'bg-[#E8BC74]/45', glow: 'shadow-[0_12px_32px_-16px_rgba(232,188,116,0.28)]' },
+  { border: 'border-[#F5BA72]/65', text: 'text-[#F5BA72]', tape: 'bg-[#F5BA72]/45', glow: 'shadow-[0_12px_32px_-16px_rgba(245,186,114,0.32)]' },
+  { border: 'border-[#F09BB0]/65', text: 'text-[#F09BB0]', tape: 'bg-[#F09BB0]/45', glow: 'shadow-[0_12px_32px_-16px_rgba(240,155,176,0.32)]' },
+  { border: 'border-[#7EB8A6]/65', text: 'text-[#7EB8A6]', tape: 'bg-[#7EB8A6]/45', glow: 'shadow-[0_12px_32px_-16px_rgba(126,184,166,0.3)]' },
+  { border: 'border-[#C9A4E8]/65', text: 'text-[#C9A4E8]', tape: 'bg-[#C9A4E8]/45', glow: 'shadow-[0_12px_32px_-16px_rgba(201,164,232,0.3)]' },
 ];
 
 export function ChapterWishes() {
@@ -55,8 +55,8 @@ export function ChapterWishes() {
                 onClick={() => toggleWish(wish.id)}
                 className={`relative text-left border rounded-2xl transition-all duration-500 p-6 sm:p-9 min-h-[190px] sm:min-h-[220px] flex flex-col justify-between cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-champagne ${
                   isOpen
-                    ? `bg-[#150E0B]/86 ${accent.border} ${accent.glow}`
-                    : 'bg-[#1D1511]/78 border-[#F7EDE2]/14 hover:border-champagne/60 hover:bg-[#241A15]/84'
+                    ? `bg-[#171326]/86 ${accent.border} ${accent.glow}`
+                    : 'bg-[#1D172C]/78 border-[#FFF3E3]/14 hover:border-champagne/60 hover:bg-[#271F3A]/84'
                 }`}
               >
                 <span

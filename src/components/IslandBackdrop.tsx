@@ -30,8 +30,8 @@ export function IslandBackdrop() {
         className="w-full h-full block"
         style={{ imageRendering: 'pixelated' }}
       />
-      {/* Light warm twilight scrim so animation shines vividly behind crisp text */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#120D0A]/18 via-[#120D0A]/28 to-[#120D0A]/48" />
+      {/* Light twilight indigo scrim matching foreground typography */}
+      <div className="absolute inset-0 bg-gradient-to-b from-[#141022]/20 via-[#141022]/30 to-[#141022]/50" />
     </motion.div>
   );
 }

@@ -16,7 +16,7 @@ export function ChapterVoucher() {
       particleCount: 55,
       spread: 65,
       origin: { y: 0.72 },
-      colors: ['#B08D57', '#E3DCD2', '#FCFBF8', '#1E1B18'],
+      colors: ['#F5BA72', '#F09BB0', '#7EB8A6', '#FFF3E3'],
     });
   };
 
@@ -50,7 +50,7 @@ export function ChapterVoucher() {
           </h2>
         </div>
 
-        <div className="relative bg-[#150E0B]/84 border border-[#F7EDE2]/14 rounded-3xl p-6 sm:p-10 text-center overflow-hidden shadow-[0_24px_54px_-22px_rgba(0,0,0,0.75)]">
+        <div className="relative bg-[#171326]/82 border border-[#FFF3E3]/14 rounded-3xl p-6 sm:p-10 text-center overflow-hidden shadow-[0_24px_54px_-22px_rgba(10,6,20,0.8)]">
           <div className="border border-dashed border-hairline/80 rounded-2xl p-6 sm:p-10">
           {!revealed ? (
             <div className="py-6">
@@ -67,7 +67,7 @@ export function ChapterVoucher() {
               <button
                 type="button"
                 onClick={handleReveal}
-                className="min-h-[46px] px-8 py-3.5 rounded-full bg-champagne text-[#0A080D] text-xs uppercase tracking-[0.2em] font-semibold hover:bg-rose transition-colors duration-300 cursor-pointer"
+                className="min-h-[46px] px-8 py-3.5 rounded-full bg-champagne text-[#141022] text-xs uppercase tracking-[0.2em] font-semibold hover:bg-rose transition-colors duration-300 cursor-pointer"
               >
                 {voucher.ctaUnseal}
               </button>

@@ -1,19 +1,19 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: "Cormorant Garamond", Georgia, serif;
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-hand: "Caveat", cursive;
-  --color-alabaster: #120D0A;
-  --color-ivory: #1C1511;
-  --color-stone: #261D17;
-  --color-ink: #F7EDE2;
-  --color-taupe: #C4B3A3;
-  --color-hairline: #3A2C23;
-  --color-champagne: #E3A857;
-  --color-champagne-soft: #2B2017;
-  --color-rose: #D97F70;
-  --color-sage: #9DB08C;
+  --font-serif: "Shippori Mincho", Georgia, serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-hand: "Klee One", "Caveat", cursive;
+  --color-alabaster: #141022;
+  --color-ivory: #1D172C;
+  --color-stone: #271F3A;
+  --color-ink: #FFF3E3;
+  --color-taupe: #D5BFC8;
+  --color-hairline: #49384D;
+  --color-champagne: #F5BA72;
+  --color-champagne-soft: #2D2336;
+  --color-rose: #F09BB0;
+  --color-sage: #7EB8A6;
 }
 
 @layer base {

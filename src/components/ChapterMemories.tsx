@@ -2,10 +2,10 @@ import { motion } from 'framer-motion';
 import { giftData } from '../data/giftData';
 
 const TAPES = [
-  'bg-[#E3A857]/50',
-  'bg-[#D97F70]/50',
-  'bg-[#9DB08C]/50',
-  'bg-[#E3A857]/50',
+  'bg-[#F5BA72]/45',
+  'bg-[#F09BB0]/45',
+  'bg-[#7EB8A6]/45',
+  'bg-[#C9A4E8]/45',
 ];
 
 export function ChapterMemories() {
@@ -40,7 +40,7 @@ export function ChapterMemories() {
           {memories.items.map((item, idx) => (
             <div
               key={item.id}
-              className={`relative bg-[#150E0B]/84 border border-[#F7EDE2]/14 rounded-2xl p-7 sm:p-8 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.75)] transition-transform duration-500 ${
+              className={`relative bg-[#171326]/82 border border-[#FFF3E3]/14 rounded-2xl p-7 sm:p-8 shadow-[0_18px_40px_-20px_rgba(10,6,20,0.8)] transition-transform duration-500 ${
                 idx % 2 === 0 ? '-rotate-1' : 'rotate-1'
               } hover:rotate-0`}
             >

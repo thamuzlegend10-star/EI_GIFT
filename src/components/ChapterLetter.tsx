@@ -21,18 +21,18 @@ export function ChapterLetter() {
           <span className="font-hand text-lg text-taupe">{letter.date}</span>
         </div>
 
-        <article className="relative bg-[#150E0B]/84 border border-[#F7EDE2]/14 rounded-2xl px-7 py-10 sm:px-14 sm:py-16 shadow-[0_20px_50px_-24px_rgba(0,0,0,0.7)]">
+        <article className="relative bg-[#171326]/82 border border-[#FFF3E3]/14 rounded-2xl px-7 py-10 sm:px-14 sm:py-16 shadow-[0_20px_50px_-24px_rgba(10,6,20,0.78)]">
           {/* Corner washi tape */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-2.5 right-8 w-20 h-5 bg-[#9DB08C]/40 border border-[#F7EDE2]/15 rotate-3"
+            className="pointer-events-none absolute -top-2.5 right-8 w-20 h-5 bg-[#7EB8A6]/40 border border-[#FFF3E3]/18 rotate-3"
           />
 
           <h2 className="font-serif text-3xl sm:text-4xl font-normal leading-tight text-ink mb-8">
             {letter.title}
           </h2>
 
-          <div className="space-y-6 text-[15px] sm:text-base leading-[1.85] text-ink/85 font-light">
+          <div className="space-y-6 text-[15px] sm:text-base leading-[1.85] text-ink/90 font-normal">
             {letter.paragraphs.map((paragraph, index) => (
               <p
                 key={index}

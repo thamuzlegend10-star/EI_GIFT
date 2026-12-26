@@ -134,7 +134,7 @@ export function App() {
             transition={{ duration: 0.6 }}
           >
             {/* Quiet editorial top navigation */}
-            <header className="sticky top-0 z-40 bg-[#120D0A]/86 border-b border-[#F7EDE2]/12">
+            <header className="sticky top-0 z-40 bg-[#141022]/84 border-b border-[#FFF3E3]/14">
               <div className="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
                 <a
                   href="#top"
@@ -180,7 +180,7 @@ export function App() {
                 <p className="text-[11px] uppercase tracking-[0.28em] text-champagne font-medium mb-4 drop-shadow-[0_1px_8px_rgba(0,0,0,0.6)]">
                   {giftData.editionLabel}
                 </p>
-                <h1 className="font-serif text-4xl sm:text-6xl font-normal leading-[1.08] text-ink mb-5 drop-shadow-[0_2px_16px_rgba(0,0,0,0.65)]">
+                <h1 className="font-serif text-4xl sm:text-6xl font-medium leading-[1.12] tracking-[0.01em] text-ink mb-5 drop-shadow-[0_2px_16px_rgba(16,10,28,0.85)]">
                   Happy New Year, {giftData.recipientName}.
                 </h1>
                 <p className="text-sm sm:text-base text-ink/85 font-light max-w-md mx-auto drop-shadow-[0_1px_10px_rgba(0,0,0,0.65)]">
@@ -195,7 +195,7 @@ export function App() {
               <ChapterVoucher />
             </main>
 
-            <footer className="border-t border-[#F7EDE2]/12 bg-[#120D0A]/76 mt-12 py-10 px-6">
+            <footer className="border-t border-[#FFF3E3]/14 bg-[#141022]/74 mt-12 py-10 px-6">
               <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-taupe">
                 <p className="font-serif italic text-sm">
                   Made with care for 2027 · {giftData.senderName}

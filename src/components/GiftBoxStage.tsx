@@ -19,14 +19,14 @@ export function GiftBoxStage({ onOpen }: GiftBoxStageProps) {
         {/* Warm candlelight halo behind the scrapbook journal */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-6 rounded-full bg-[radial-gradient(circle,rgba(227,168,87,0.16)_0%,rgba(217,127,112,0.1)_45%,transparent_72%)]"
+          className="pointer-events-none absolute -inset-6 rounded-full bg-[radial-gradient(circle,rgba(245,186,114,0.18)_0%,rgba(240,155,176,0.12)_45%,transparent_72%)]"
         />
         {/* Cozy scrapbook journal cover */}
-        <div className="relative bg-[#150E0B]/84 border border-[#F7EDE2]/15 rounded-2xl px-6 py-12 sm:px-14 sm:py-16 text-center shadow-[0_24px_60px_-20px_rgba(0,0,0,0.75)]">
+        <div className="relative bg-[#171326]/82 border border-[#FFF3E3]/16 rounded-2xl px-6 py-12 sm:px-14 sm:py-16 text-center shadow-[0_24px_60px_-20px_rgba(10,6,20,0.8)]">
           {/* Washi tape strip at the top */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 w-28 h-6 bg-[#D97F70]/50 border border-[#F7EDE2]/15 -rotate-2"
+            className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 w-28 h-6 bg-[#F09BB0]/45 border border-[#FFF3E3]/20 -rotate-2"
           />
 
           {/* Stitched inner frame */}
@@ -47,7 +47,7 @@ export function GiftBoxStage({ onOpen }: GiftBoxStageProps) {
             <button
               type="button"
               onClick={onOpen}
-              className="group inline-flex items-center justify-center gap-3 min-h-[46px] px-8 py-3.5 rounded-full bg-champagne text-[#120D0A] text-xs uppercase tracking-[0.2em] font-semibold transition-all duration-300 hover:bg-rose hover:text-[#120D0A] focus:outline-none focus-visible:ring-2 focus-visible:ring-champagne focus-visible:ring-offset-4 focus-visible:ring-offset-ivory cursor-pointer"
+              className="group inline-flex items-center justify-center gap-3 min-h-[46px] px-8 py-3.5 rounded-full bg-champagne text-[#141022] text-xs uppercase tracking-[0.2em] font-semibold transition-all duration-300 hover:bg-rose hover:text-[#141022] focus:outline-none focus-visible:ring-2 focus-visible:ring-champagne focus-visible:ring-offset-4 focus-visible:ring-offset-ivory cursor-pointer"
             >
               <span>{giftData.cover.ctaLabel}</span>
               <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-1" />
