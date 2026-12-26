@@ -116,9 +116,9 @@ export function App() {
               <button
                 type="button"
                 onClick={handleBackToSeal}
-                className="fixed bottom-5 right-5 z-20 px-3.5 py-2 border border-hairline bg-ivory/90 text-[10px] uppercase tracking-[0.2em] text-taupe hover:text-ink hover:border-ink/40 transition-colors cursor-pointer"
+                className="fixed bottom-5 right-5 z-20 min-h-[44px] px-4 py-2 rounded-[3px] border border-[#F6EFE2]/24 bg-[#141022]/88 text-[10px] uppercase tracking-[0.18em] text-[#D5BFC8] hover:text-[#F6EFE2] hover:border-[#D9B06C] focus-visible:outline-2 focus-visible:outline-[#D9B06C] transition-colors cursor-pointer"
               >
-                ← Back to Magic Seal
+                Back to Seal
               </button>
             )}
           </div>

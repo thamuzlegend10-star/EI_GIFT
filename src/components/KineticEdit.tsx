@@ -32,16 +32,15 @@ const SCENE_DURATIONS = [
   3800, // 0: Masked kinetic opener + ink underline
   3800, // 1: Vertical odometer roll (2026 -> 2027)
   4800, // 2: Locked-anchor match cut ("You" stays fixed while lines cut)
-  4200, // 3: Word-by-word karaoke sweep ("You made heavy days lighter")
+  4200, // 3: Word-by-word karaoke sweep
   3800, // 4: Refined blinking eyes + curved arc text
-  4000, // 5: Sweeping bezier ribbon + magnifying lens focus
-  7500, // 6: Interactive 3D flip memory cards
-  4600, // 7: Wish 01 — baseline mask curtain rise ("SOFT")
-  4600, // 8: Wish 02 — diagonal whip-snap + slash line ("BRAVE")
-  4600, // 9: Wish 03 — harmonic per-letter bounce wave ("JOY")
-  4600, // 10: Wish 04 — calm concentric ring bloom ("PEACE")
-  11500, // 11: Folded letter sheet (3 paragraphs revealed one by one)
-  0,    // 12: Finale receipt-style gift reveal
+  7500, // 5: Interactive 3D flip memory cards
+  4600, // 6: Wish 01: baseline mask curtain rise ("REST")
+  4600, // 7: Wish 02: diagonal whip-snap + slash line ("BOLD")
+  4600, // 8: Wish 03: harmonic per-letter bounce wave ("JOY")
+  4600, // 9: Wish 04: calm concentric ring bloom ("CALM")
+  11500, // 10: Folded letter sheet (3 paragraphs revealed one by one)
+  0,    // 11: Finale receipt-style gift reveal
 ];
 
 const SPEEDS = [
@@ -54,16 +53,15 @@ const TOTAL_SCENES = SCENE_DURATIONS.length;
 
 const SCENE_LABELS = [
   'Intro',
-  'Roll',
+  'Year',
   'Match',
-  'Lyrics',
-  'Look',
-  'Focus',
+  'Line',
+  'Eyes',
   'Notes',
-  'Soft',
-  'Brave',
+  'Rest',
+  'Bold',
   'Joy',
-  'Peace',
+  'Calm',
   'Letter',
   'Gift',
 ];
@@ -72,9 +70,9 @@ const ECHO_SHADOW = (color: string) =>
   `2px 2px 0 ${color}, 5px 5px 0 rgba(20, 16, 34, 0.72)`;
 
 const MATCH_LINES = [
-  'made heavy school days lighter',
-  'kept random chats worth staying for',
-  'made 2026 easy to remember',
+  'made long school weeks easier',
+  'turned boring days into laughs',
+  'stayed someone I could count on',
 ];
 
 export function KineticEdit({
@@ -167,7 +165,7 @@ export function KineticEdit({
       );
       return () => timers.forEach((id) => window.clearTimeout(id));
     }
-    if (scene === 11 && activePlay) {
+    if (scene === 10 && activePlay) {
       const t1 = window.setTimeout(() => setLetterStep(1), Math.round(3500 * speed.mult));
       const t2 = window.setTimeout(() => setLetterStep(2), Math.round(7100 * speed.mult));
       return () => {
@@ -207,7 +205,7 @@ export function KineticEdit({
     });
   };
 
-  const lyricWords = ['You', 'made', 'heavy', 'days', 'lighter.'];
+  const lyricWords = ['Glad', 'you', 'were', 'in', '2026.'];
 
   return (
     <MotionConfig reducedMotion="user">
@@ -281,7 +279,7 @@ export function KineticEdit({
                 className="text-center max-w-2xl"
               >
                 <div className="flex flex-wrap items-baseline justify-center gap-x-3 sm:gap-x-5 overflow-hidden py-3 mb-2">
-                  {['Happy', 'New', 'Year,'].map((word, i) => (
+                  {['Here', 'is', 'to', '2027,'].map((word, i) => (
                     <motion.span
                       key={word}
                       initial={{ y: '115%', opacity: 0 }}
@@ -369,7 +367,7 @@ export function KineticEdit({
                   className="font-hand text-3xl sm:text-4xl text-ink"
                   style={{ textShadow: '0 2px 12px rgba(14,10,28,0.92)' }}
                 >
-                  ready for the next chapter
+                  ready for another year
                 </motion.p>
               </motion.section>
             )}
@@ -466,41 +464,41 @@ export function KineticEdit({
                 <div className="flex items-center justify-center gap-4 sm:gap-7 mb-4">
                   {[0, 1, 2].map((i) => (
                     <motion.div
-                      key={i}
-                      initial={{ scaleY: 0, opacity: 0 }}
-                      animate={{
-                        scaleY: [0, 1, 1, 0.08, 1],
-                        opacity: 1,
-                      }}
-                      transition={{
-                        delay: i * 0.12,
-                        duration: 1.55,
-                        times: [0, 0.22, 0.62, 0.72, 0.86],
-                        ease: EASE_OUT_EXPO,
-                      }}
-                      className="shrink-0 will-change-transform"
+                    initial={{ scaleY: 0, opacity: 0 }}
+                    animate={{
+                      scaleY: [0, 1, 1, 0.08, 1],
+                      opacity: 1,
+                    }}
+                    transition={{
+                      delay: i * 0.12,
+                      duration: 1.55,
+                      times: [0, 0.22, 0.62, 0.72, 0.86],
+                      ease: EASE_OUT_EXPO,
+                    }}
+                    key={i}
+                    className="shrink-0 will-change-transform"
+                  >
+                    <svg
+                      viewBox="0 0 110 70"
+                      className={i === 1 ? 'w-28 h-20 sm:w-36 sm:h-24' : 'w-20 h-14 sm:w-28 sm:h-20'}
+                      aria-hidden="true"
                     >
-                      <svg
-                        viewBox="0 0 110 70"
-                        className={i === 1 ? 'w-28 h-20 sm:w-36 sm:h-24' : 'w-20 h-14 sm:w-28 sm:h-20'}
-                        aria-hidden="true"
-                      >
-                        <path
-                          d="M6,35 Q55,-14 104,35 Q55,84 6,35 Z"
-                          fill="#FFF3E3"
-                          stroke="#F09BB0"
-                          strokeWidth="4"
-                        />
-                        <circle
-                          cx="55"
-                          cy="35"
-                          r={i === 1 ? '18' : '15'}
-                          fill={i === 1 ? '#F09BB0' : '#7EB8A6'}
-                        />
-                        <circle cx="55" cy="35" r="7" fill="#141022" />
-                        <circle cx="61" cy="29" r="3.5" fill="#FFF3E3" />
-                      </svg>
-                    </motion.div>
+                      <path
+                        d="M6,35 Q55,-14 104,35 Q55,84 6,35 Z"
+                        fill="#F6EFE2"
+                        stroke="#B33834"
+                        strokeWidth="3.5"
+                      />
+                      <circle
+                        cx="55"
+                        cy="35"
+                        r={i === 1 ? '18' : '15'}
+                        fill={i === 1 ? '#B33834' : '#7EB8A6'}
+                      />
+                      <circle cx="55" cy="35" r="7" fill="#1A1526" />
+                      <circle cx="61" cy="29" r="3.5" fill="#F6EFE2" />
+                    </svg>
+                  </motion.div>
                   ))}
                 </div>
                 <svg viewBox="0 0 420 90" className="w-full max-w-md h-20" aria-hidden="true">
@@ -516,107 +514,17 @@ export function KineticEdit({
                     transition={{ delay: 0.34, duration: 0.48 }}
                   >
                     <textPath href="#tidyEyeArc" startOffset="50%" textAnchor="middle">
-                      looking out for each other
+                      still cheering for you
                     </textPath>
                   </motion.text>
                 </svg>
               </motion.section>
             )}
 
-            {/* 5: Clean bezier wave sweep + precision magnifying glass focus */}
+            {/* 5: Interactive 3D flip keepsake memory cards (old page 6 Focus removed) */}
             {scene === 5 && (
               <motion.section
                 key="s5"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0, scale: 1.2 }}
-                transition={{ duration: 0.34, ease: EASE_OUT_EXPO }}
-                className="relative w-full h-full flex items-center justify-center overflow-hidden"
-              >
-                <motion.svg
-                  viewBox="0 0 800 320"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                  initial={{ x: -120, opacity: 0 }}
-                  animate={{ x: 0, opacity: 0.36 }}
-                  transition={{ duration: 1.0, ease: EASE_OUT_EXPO }}
-                  className="pointer-events-none absolute inset-x-0 w-[125%] h-64 sm:h-80 will-change-transform"
-                >
-                  <path
-                    d="M0,125 Q200,35 400,125 T800,125 L800,185 Q600,95 400,185 T0,185 Z"
-                    fill="#F09BB0"
-                  />
-                  <path
-                    d="M0,198 Q200,108 400,198 T800,198 L800,248 Q600,158 400,248 T0,248 Z"
-                    fill="#FFF3E3"
-                  />
-                </motion.svg>
-
-                <div className="relative z-10 text-center">
-                  <motion.p
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.34 }}
-                    className="font-hand text-3xl sm:text-4xl text-ink mb-2"
-                    style={{ textShadow: '0 2px 12px rgba(14,10,28,0.92)' }}
-                  >
-                    always glad to have
-                  </motion.p>
-                  <div className="relative inline-flex items-center justify-center">
-                    <motion.h2
-                      initial={{ scale: 0.82, opacity: 0 }}
-                      animate={{ scale: 1.04, opacity: 1 }}
-                      transition={{ delay: 0.25, duration: 0.72, ease: EASE_OUT_EXPO }}
-                      className="font-serif text-6xl sm:text-8xl font-semibold text-ink px-8 py-4"
-                      style={{ textShadow: ECHO_SHADOW('#7EB8A6') }}
-                    >
-                      YOU
-                    </motion.h2>
-                    <motion.svg
-                      viewBox="0 0 180 180"
-                      aria-hidden="true"
-                      initial={{ x: -120, y: 24, scale: 0.72, opacity: 0, rotate: -10 }}
-                      animate={{ x: 0, y: 2, scale: 1.06, opacity: 1, rotate: 0 }}
-                      transition={{ delay: 0.14, duration: 1.1, ease: EASE_OUT_EXPO }}
-                      className="pointer-events-none absolute w-40 h-40 sm:w-56 sm:h-56 will-change-transform"
-                    >
-                      <circle
-                        cx="84"
-                        cy="78"
-                        r="52"
-                        fill="rgba(255,243,227,0.1)"
-                        stroke="#F09BB0"
-                        strokeWidth="11"
-                      />
-                      <line
-                        x1="48"
-                        y1="118"
-                        x2="18"
-                        y2="162"
-                        stroke="#F09BB0"
-                        strokeWidth="14"
-                        strokeLinecap="round"
-                      />
-                      <motion.path
-                        d="M52 58 A36 36 0 0 1 82 40"
-                        fill="none"
-                        stroke="#FFF3E3"
-                        strokeWidth="4.5"
-                        strokeLinecap="round"
-                        initial={{ pathLength: 0 }}
-                        animate={{ pathLength: 1 }}
-                        transition={{ delay: 0.65, duration: 0.55 }}
-                      />
-                    </motion.svg>
-                  </div>
-                </div>
-              </motion.section>
-            )}
-
-            {/* 6: Interactive 3D flip keepsake memory cards */}
-            {scene === 6 && (
-              <motion.section
-                key="s6"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, x: -72 }}
@@ -695,10 +603,10 @@ export function KineticEdit({
               </motion.section>
             )}
 
-            {/* 7: Wish 01 — Baseline mask curtain rise */}
-            {scene === 7 && (
+            {/* 6: Wish 01: Baseline mask curtain rise */}
+            {scene === 6 && (
               <motion.section
-                key="s7"
+                key="s6"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, y: -30 }}
@@ -716,24 +624,24 @@ export function KineticEdit({
                     className="font-serif text-6xl sm:text-9xl font-semibold tracking-tight text-ink leading-none will-change-transform"
                     style={{ textShadow: ECHO_SHADOW('#F5BA72') }}
                   >
-                    SOFT
+                    REST
                   </motion.h2>
                 </div>
                 <motion.p
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.28, duration: 0.42, ease: EASE_OUT_EXPO }}
-                  className="text-base sm:text-lg text-ink leading-relaxed max-w-md mx-auto bg-[#141022]/78 border border-[#F5BA72]/40 rounded-xl px-5 py-4"
+                  className="text-[15px] sm:text-base text-[#1A1526] leading-relaxed max-w-md mx-auto bg-[#F6EFE2] border-t-4 border-[#F5BA72] rounded-[4px] shadow-[0_14px_30px_-14px_rgba(4,2,10,0.85)] px-6 py-4"
                 >
                   {giftData.wishes.items[0].message}
                 </motion.p>
               </motion.section>
             )}
 
-            {/* 8: Wish 02 — Diagonal whip-snap + SVG slash accent */}
-            {scene === 8 && (
+            {/* 7: Wish 02: Diagonal whip-snap + vermilion slash accent */}
+            {scene === 7 && (
               <motion.section
-                key="s8"
+                key="s7"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, x: 80 }}
@@ -749,33 +657,33 @@ export function KineticEdit({
                     animate={{ x: 0, skewX: 0, opacity: 1 }}
                     transition={{ duration: 0.46, ease: EASE_SNAP }}
                     className="font-serif text-6xl sm:text-9xl font-semibold tracking-tight text-ink leading-none will-change-transform"
-                    style={{ textShadow: ECHO_SHADOW('#F09BB0') }}
+                    style={{ textShadow: ECHO_SHADOW('#B33834') }}
                   >
-                    BRAVE
+                    BOLD
                   </motion.h2>
                   <motion.div
                     initial={{ scaleX: 0 }}
                     animate={{ scaleX: 1 }}
                     transition={{ delay: 0.3, duration: 0.44, ease: EASE_OUT_EXPO }}
                     style={{ transformOrigin: 'left' }}
-                    className="h-1 bg-[#F09BB0] mt-1 rounded-full"
+                    className="h-1 bg-[#B33834] mt-1 rounded-full"
                   />
                 </div>
                 <motion.p
                   initial={{ opacity: 0, x: 24 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: 0.26, duration: 0.42, ease: EASE_OUT_EXPO }}
-                  className="text-base sm:text-lg text-ink leading-relaxed max-w-md mx-auto bg-[#141022]/78 border border-[#F09BB0]/40 rounded-xl px-5 py-4"
+                  className="text-[15px] sm:text-base text-[#1A1526] leading-relaxed max-w-md mx-auto bg-[#F6EFE2] border-t-4 border-[#B33834] rounded-[4px] shadow-[0_14px_30px_-14px_rgba(4,2,10,0.85)] px-6 py-4"
                 >
                   {giftData.wishes.items[1].message}
                 </motion.p>
               </motion.section>
             )}
 
-            {/* 9: Wish 03 — Harmonic elastic letter bounce wave */}
-            {scene === 9 && (
+            {/* 8: Wish 03: Harmonic elastic letter bounce wave */}
+            {scene === 8 && (
               <motion.section
-                key="s9"
+                key="s8"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, scale: 1.16 }}
@@ -803,17 +711,17 @@ export function KineticEdit({
                   initial={{ opacity: 0, scale: 0.94 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: 0.34, duration: 0.4, ease: EASE_OUT_EXPO }}
-                  className="text-base sm:text-lg text-ink leading-relaxed max-w-md mx-auto bg-[#141022]/78 border border-[#7EB8A6]/40 rounded-xl px-5 py-4"
+                  className="text-[15px] sm:text-base text-[#1A1526] leading-relaxed max-w-md mx-auto bg-[#F6EFE2] border-t-4 border-[#7EB8A6] rounded-[4px] shadow-[0_14px_30px_-14px_rgba(4,2,10,0.85)] px-6 py-4"
                 >
                   {giftData.wishes.items[2].message}
                 </motion.p>
               </motion.section>
             )}
 
-            {/* 10: Wish 04 — Calm concentric ring bloom */}
-            {scene === 10 && (
+            {/* 9: Wish 04: Calm concentric ring bloom */}
+            {scene === 9 && (
               <motion.section
-                key="s10"
+                key="s9"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, scale: 0.94 }}
@@ -840,23 +748,23 @@ export function KineticEdit({
                   className="relative z-10 font-serif text-6xl sm:text-9xl font-semibold tracking-tight text-ink leading-none mb-5"
                   style={{ textShadow: ECHO_SHADOW('#C9A4E8') }}
                 >
-                  PEACE
+                  CALM
                 </motion.h2>
                 <motion.p
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.3, duration: 0.5, ease: EASE_OUT_EXPO }}
-                  className="relative z-10 text-base sm:text-lg text-ink leading-relaxed max-w-md mx-auto bg-[#141022]/78 border border-[#C9A4E8]/40 rounded-xl px-5 py-4"
+                  className="relative z-10 text-[15px] sm:text-base text-[#1A1526] leading-relaxed max-w-md mx-auto bg-[#F6EFE2] border-t-4 border-[#C9A4E8] rounded-[4px] shadow-[0_14px_30px_-14px_rgba(4,2,10,0.85)] px-6 py-4"
                 >
                   {giftData.wishes.items[3].message}
                 </motion.p>
               </motion.section>
             )}
 
-            {/* 11: Folded washi letter sheet sliding up with paragraph-by-paragraph pace */}
-            {scene === 11 && (
+            {/* 10: Folded washi letter sheet sliding up with paragraph-by-paragraph pace */}
+            {scene === 10 && (
               <motion.section
-                key="s11"
+                key="s10"
                 initial={{ opacity: 0, y: 64 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -24 }}
@@ -915,10 +823,10 @@ export function KineticEdit({
               </motion.section>
             )}
 
-            {/* 12: Finale keepsake receipt / ticket with minimal MLBB gift line */}
-            {scene === 12 && (
+            {/* 11: Finale keepsake receipt / ticket with minimal MLBB gift line */}
+            {scene === 11 && (
               <motion.section
-                key="s12"
+                key="s11"
                 initial={{ opacity: 0, scale: 0.92, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 transition={{ duration: 0.55, ease: EASE_OUT_EXPO }}
