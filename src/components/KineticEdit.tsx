@@ -70,9 +70,9 @@ const ECHO_SHADOW = (color: string) =>
   `2px 2px 0 ${color}, 5px 5px 0 rgba(20, 16, 34, 0.72)`;
 
 const MATCH_LINES = [
-  'made long school weeks easier',
-  'turned boring days into laughs',
-  'stayed someone I could count on',
+  'were around for so long',
+  'made December my favorite month',
+  'made talking feel easy fast',
 ];
 
 export function KineticEdit({
@@ -205,7 +205,7 @@ export function KineticEdit({
     });
   };
 
-  const lyricWords = ['Glad', 'you', 'were', 'in', '2026.'];
+  const lyricWords = ['Best', 'part', 'of', 'my', 'December.'];
 
   return (
     <MotionConfig reducedMotion="user">
@@ -367,7 +367,7 @@ export function KineticEdit({
                   className="font-hand text-3xl sm:text-4xl text-ink"
                   style={{ textShadow: '0 2px 12px rgba(14,10,28,0.92)' }}
                 >
-                  ready for another year
+                  from December into 2027
                 </motion.p>
               </motion.section>
             )}
@@ -386,7 +386,7 @@ export function KineticEdit({
                   className="text-[11px] uppercase tracking-[0.26em] text-champagne font-medium mb-4"
                   style={{ textShadow: '0 2px 10px rgba(14,10,28,0.95)' }}
                 >
-                  In 2026
+                  Somehow in December
                 </p>
                 <div className="flex flex-col items-center">
                   <span
@@ -514,7 +514,7 @@ export function KineticEdit({
                     transition={{ delay: 0.34, duration: 0.48 }}
                   >
                     <textPath href="#tidyEyeArc" startOffset="50%" textAnchor="middle">
-                      still cheering for you
+                      glad we finally got close
                     </textPath>
                   </motion.text>
                 </svg>
@@ -535,7 +535,7 @@ export function KineticEdit({
                   className="text-[11px] uppercase tracking-[0.24em] text-champagne font-medium mb-1.5"
                   style={{ textShadow: '0 2px 10px rgba(14,10,28,0.92)' }}
                 >
-                  2026 Highlights
+                  December Highlights
                 </p>
                 <p
                   className="font-hand text-lg text-[#FFF3E3]/90 mb-4"

@@ -25,55 +25,55 @@ export const giftData = {
   cover: {
     headline: 'A small note before 2027 begins.',
     subheadline:
-      'A few honest words, three notes from 2026, and one small gift waiting at the end.',
+      'We have known each other for a long time, and December turned out to be the best plot twist.',
     ctaLabel: 'Open Note',
   },
 
   letter: {
     eyebrow: 'Chapter I · The Letter',
-    title: 'Glad we made it through 2026 together.',
+    title: 'Glad we finally started talking properly.',
     date: 'January 1, 2027',
     paragraphs: [
-      'Another year passed faster than expected, and honestly one of the best parts of it was having you around. Not just for big moments, mostly for the random chats, dumb jokes, and staying up talking about nothing.',
-      'School gets tiring and loud sometimes, yet somehow you make the hard weeks feel easier to handle. I hope you remember to be as kind to yourself in 2027 as you are to everyone else.',
-      'I hope this year brings you calmer weekends, less stress from assignments, good luck on every exam, and plenty of wins worth celebrating. Whatever comes next, I am always rooting for you.',
+      'We have known each other for so long, yet somehow December is when we actually started getting close. Looking back at the end of 2026, those random conversations ended up becoming the best part of my month.',
+      'It did not take long for talking to you to feel easy. Between school, dumb jokes, and late chats, I am genuinely glad we stopped just knowing each other from afar.',
+      'For 2027, I hope school goes lighter on you, you get calmer weekends and good sleep, and we keep getting closer than we are now. No rush, just glad you are here as the new year starts.',
     ],
-    closing: 'Happy 2027, my friend.',
+    closing: 'Happy 2027, glad we got close.',
     signature: 'Always in your corner',
   },
 
   memories: {
-    eyebrow: 'Chapter II · 2026 Little Notes',
-    title: 'Three moments worth keeping.',
+    eyebrow: 'Chapter II · December Notes',
+    title: 'Three things from this month.',
     subtitle: 'Tap a card to flip it and read the note behind it.',
     items: [
       {
         id: 'mem-1',
-        season: 'Early 2026',
-        title: 'After-School Chats',
+        season: 'Known Long Ago',
+        title: 'Long Time No Real Talk',
         caption:
-          'Starting with one quick message and ending up laughing about random things for way too long.',
+          'Funny how we knew each other for so long before December finally gave us a reason to talk properly.',
       },
       {
         id: 'mem-2',
-        season: 'Mid 2026',
-        title: 'Nothing Planned',
+        season: 'December 2026',
+        title: 'Chats That Clicked',
         caption:
-          'The best days never needed a schedule. Easy company made ordinary afternoons worth remembering.',
+          'One random conversation turned into easy laughs and way too many messages before we even noticed.',
       },
       {
         id: 'mem-3',
-        season: 'Late 2026',
-        title: 'Same Team Always',
+        season: 'Into 2027',
+        title: 'Just Getting Started',
         caption:
-          'Thank you for listening when things felt heavy, and for always showing up without making it weird.',
+          'Getting close right at the end of the year honestly felt like the best timing.',
       },
       {
         id: 'mem-4',
         season: '2027 Ahead',
         title: 'Next Chapter',
         caption:
-          'Closing 2026 grateful, ready for whatever good days come next.',
+          'Looking forward to a whole year instead of just one month.',
       },
     ] as MemoryItem[],
   },
