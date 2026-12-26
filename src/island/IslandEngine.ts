@@ -1477,16 +1477,17 @@ export class IslandEngine {
     }
 
     // 10-11. Depth-sorted cached sprites (shadows pre-baked into terrainCanvas!)
-    const millFrame = Math.floor(this.elapsed * 6) % 8;
+    const millFrame = ((Math.floor(this.elapsed * 6) % 8) + 8) % 8;
     for (let i = 0; i < this.cachedObjects.length; i++) {
       const co = this.cachedObjects[i];
       const fc = co.frames.length;
-      const sp =
+      const idx =
         fc === 1
-          ? co.frames[0]
+          ? 0
           : co.isWatermill
-          ? co.frames[millFrame]
-          : co.frames[Math.floor((windPhase + co.tx * 0.45 + co.ty * 0.35) * 1.4) & 3];
+          ? millFrame % fc
+          : Math.floor((windPhase + co.tx * 0.45 + co.ty * 0.35) * 1.4) & 3;
+      const sp = co.frames[idx] ?? co.frames[0];
       c.drawImage(
         sp.canvas,
         Math.round(co.wx - sp.anchorX),
@@ -1650,7 +1651,8 @@ export class IslandEngine {
   private loop = (ts: number) => {
     if (this.destroyed) return;
     if (!document.hidden) {
-      const dt = Math.min(0.05, (ts - this.lastTs) / 1000);
+      // Clamp dt >= 0 so an earlier queued rAF timestamp after resize never drives elapsed negative
+      const dt = Math.max(0, Math.min(0.05, (ts - this.lastTs) / 1000));
       this.lastTs = ts;
       this.elapsed += dt;
       this.updateAmbient(dt);
