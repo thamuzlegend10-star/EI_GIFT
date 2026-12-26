@@ -188,20 +188,20 @@ export function MagicCircleCountdown({
     setStage(1);
   };
 
+  const isUnsealing = stage > 0;
+  const untying = stage >= 2;
+  const gateOpen = stage >= 3;
+
+  // Depend on boolean isUnsealing so stage 1 -> 2 does not cancel stages 3 and unlock
   useEffect(() => {
-    if (stage === 0) return;
-    if (stage !== 1) return;
+    if (!isUnsealing) return;
     const timers = [
       window.setTimeout(() => setStage(2), 650),
       window.setTimeout(() => setStage(3), 1850),
       window.setTimeout(() => onUnlockedRef.current(), 4350),
     ];
     return () => timers.forEach((id) => window.clearTimeout(id));
-  }, [stage]);
-
-  const isUnsealing = stage > 0;
-  const untying = stage >= 2;
-  const gateOpen = stage >= 3;
+  }, [isUnsealing]);
 
   return (
     <MotionConfig reducedMotion="user">
