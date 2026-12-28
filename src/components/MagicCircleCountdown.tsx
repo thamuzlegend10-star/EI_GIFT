@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { MotionConfig, motion } from 'framer-motion';
 import { giftData } from '../data/giftData';
+import { sound } from '../audio/sound';
+import { SoundToggle } from './SoundToggle';
 
 interface TimeLeft {
   days: number;
@@ -185,6 +187,8 @@ export function MagicCircleCountdown({
   const startUnseal = () => {
     if (startedRef.current) return;
     startedRef.current = true;
+    sound.unlock();
+    sound.playStampPress();
     setStage(1);
   };
 
@@ -196,8 +200,14 @@ export function MagicCircleCountdown({
   useEffect(() => {
     if (!isUnsealing) return;
     const timers = [
-      window.setTimeout(() => setStage(2), 650),
-      window.setTimeout(() => setStage(3), 1850),
+      window.setTimeout(() => {
+        sound.playCordUntie();
+        setStage(2);
+      }, 650),
+      window.setTimeout(() => {
+        sound.playGatefoldOpen();
+        setStage(3);
+      }, 1850),
       window.setTimeout(() => onUnlockedRef.current(), 4350),
     ];
     return () => timers.forEach((id) => window.clearTimeout(id));
@@ -360,24 +370,27 @@ export function MagicCircleCountdown({
             Prepared for {giftData.recipientName}
           </span>
 
-          {onPreview && !isUnsealing && (
-            <div className="flex items-center gap-5">
-              <button
-                type="button"
-                onClick={startUnseal}
-                className="min-h-[44px] px-1 inline-flex items-center border-b border-[#D9B06C] text-[11px] uppercase tracking-[0.16em] text-[#D9B06C] hover:text-[#F6EFE2] hover:border-[#F6EFE2] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D9B06C] transition-colors cursor-pointer"
-              >
-                Preview unseal
-              </button>
-              <button
-                type="button"
-                onClick={onPreview}
-                className="min-h-[44px] px-1 inline-flex items-center border-b border-transparent text-[11px] uppercase tracking-[0.16em] text-[#C9BAC2] hover:text-[#F6EFE2] hover:border-[#F6EFE2]/60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D9B06C] transition-colors cursor-pointer"
-              >
-                Skip to edit
-              </button>
-            </div>
-          )}
+          <div className="flex items-center gap-3 sm:gap-5">
+            <SoundToggle tone="dark" />
+            {onPreview && !isUnsealing && (
+              <>
+                <button
+                  type="button"
+                  onClick={startUnseal}
+                  className="min-h-[44px] px-1 inline-flex items-center border-b border-[#D9B06C] text-[11px] uppercase tracking-[0.16em] text-[#D9B06C] hover:text-[#F6EFE2] hover:border-[#F6EFE2] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D9B06C] transition-colors cursor-pointer"
+                >
+                  Preview unseal
+                </button>
+                <button
+                  type="button"
+                  onClick={onPreview}
+                  className="min-h-[44px] px-1 inline-flex items-center border-b border-transparent text-[11px] uppercase tracking-[0.16em] text-[#C9BAC2] hover:text-[#F6EFE2] hover:border-[#F6EFE2]/60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D9B06C] transition-colors cursor-pointer"
+                >
+                  Skip to edit
+                </button>
+              </>
+            )}
+          </div>
         </footer>
       </motion.section>
     </MotionConfig>

@@ -5,6 +5,8 @@ import { MagicCircleCountdown } from './components/MagicCircleCountdown';
 import { GiftBoxStage } from './components/GiftBoxStage';
 import { KineticEdit } from './components/KineticEdit';
 import { IslandBackdrop } from './components/IslandBackdrop';
+import { SoundToggle } from './components/SoundToggle';
+import { sound } from './audio/sound';
 
 function isBeforeUnlock(): boolean {
   if (!giftData.enableNewYearLock) return false;
@@ -76,24 +78,52 @@ export function App() {
     return cleanup;
   }, []);
 
+  const sealOpen = !isLocked || isPreviewing;
+
+  // Unlock Web Audio on first user interaction and sync ambience loop to stage
+  useEffect(() => {
+    const unlock = () => {
+      sound.unlock();
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('touchend', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('touchend', unlock, { passive: true });
+    window.addEventListener('keydown', unlock);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('touchend', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
+  useEffect(() => {
+    sound.setAmbience(sealOpen ? 'island' : 'seal');
+  }, [sealOpen]);
+
   const handleOpen = () => {
+    sound.unlock();
+    sound.playCoverOpen();
     setIsOpened(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleRewrap = () => {
+    sound.unlock();
+    sound.playClick();
     setIsOpened(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleBackToSeal = () => {
+    sound.unlock();
+    sound.playClick();
     setIsOpened(false);
     setIsPreviewing(false);
     setIsLocked(isBeforeUnlock());
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-
-  const sealOpen = !isLocked || isPreviewing;
 
   return (
     <div className={`min-h-dvh text-ink relative ${sealOpen ? 'bg-transparent' : 'bg-alabaster'}`}>
@@ -107,11 +137,18 @@ export function App() {
               setIsLocked(false);
               setIsPreviewing(true);
             }}
-            onPreview={() => setIsPreviewing(true)}
+            onPreview={() => {
+              sound.unlock();
+              sound.playCoverOpen();
+              setIsPreviewing(true);
+            }}
           />
         ) : !isOpened ? (
           <div key="cover" className="relative">
             <GiftBoxStage onOpen={handleOpen} />
+            <div className="fixed bottom-5 left-5 z-20 rounded-[3px] border border-[#F6EFE2]/24 bg-[#141022]/88">
+              <SoundToggle tone="dark" />
+            </div>
             {isPreviewing && (
               <button
                 type="button"

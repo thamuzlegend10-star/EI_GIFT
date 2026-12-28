@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AnimatePresence,
   MotionConfig,
@@ -8,6 +8,8 @@ import {
 } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { giftData } from '../data/giftData';
+import { sound } from '../audio/sound';
+import { SoundToggle } from './SoundToggle';
 
 interface KineticEditProps {
   isPreviewing: boolean;
@@ -66,6 +68,7 @@ export function KineticEdit({
   const [letterStep, setLetterStep] = useState(0);
   const [flippedIds, setFlippedIds] = useState<string[]>([]);
   const [giftRevealed, setGiftRevealed] = useState(false);
+  const prevSceneRef = useRef<number | null>(null);
 
   const isFinale = scene >= TOTAL_SCENES - 1;
   const activePlay = playing && !prefersReduced && !isFinale;
@@ -82,6 +85,8 @@ export function KineticEdit({
   }, []);
 
   const replay = () => {
+    sound.unlock();
+    sound.playClick();
     setGiftRevealed(false);
     setLyricIdx(0);
     setLetterStep(0);
@@ -92,11 +97,26 @@ export function KineticEdit({
 
   const toggleFlipCard = (id: string) => {
     // Pause auto-advance when user flips a memory card to read it
+    const opening = !flippedIds.includes(id);
+    sound.unlock();
+    sound.playCardFlip(opening);
     setPlaying(false);
     setFlippedIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
   };
+
+  // Play transition cue on every beat change (skip initial mount to avoid double-chime)
+  useEffect(() => {
+    if (prevSceneRef.current === null) {
+      prevSceneRef.current = scene;
+      return;
+    }
+    if (prevSceneRef.current !== scene) {
+      prevSceneRef.current = scene;
+      sound.playSceneTransition(scene);
+    }
+  }, [scene]);
 
   // Master timeline progression (state updated only inside timer callbacks)
   useEffect(() => {
@@ -113,9 +133,13 @@ export function KineticEdit({
     return () => window.clearTimeout(id);
   }, [scene, activePlay, sceneMs]);
 
-  // Sub-beat stepper for Beat 2 (Karaoke Sweep) and Beat 9 (Letter)
+  // Sub-beat stepper for Beat 1 (Odometer), Beat 2 (Karaoke Sweep), and Beat 9 (Letter)
   useEffect(() => {
     if (prefersReduced) return;
+    if (scene === 1) {
+      const t = window.setTimeout(() => sound.playOdometerFlip(), 550);
+      return () => window.clearTimeout(t);
+    }
     if (scene === 2) {
       const timers = [1, 2, 3, 4].map((step) =>
         window.setTimeout(() => setLyricIdx(step), step * 620)
@@ -153,6 +177,8 @@ export function KineticEdit({
 
   const handleRevealGift = () => {
     if (giftRevealed) return;
+    sound.unlock();
+    sound.playGiftReveal();
     setGiftRevealed(true);
     confetti({
       particleCount: 68,
@@ -189,6 +215,7 @@ export function KineticEdit({
           </div>
 
           <div className="flex items-center gap-1 sm:gap-2">
+            <SoundToggle />
             {isPreviewing && (
               <button
                 type="button"
@@ -713,6 +740,8 @@ export function KineticEdit({
                       <button
                         type="button"
                         onClick={() => {
+                          sound.unlock();
+                          sound.playPageTurn();
                           setPlaying(false);
                           setLetterStep((s) => Math.min(giftData.letter.paragraphs.length - 1, s + 1));
                         }}
