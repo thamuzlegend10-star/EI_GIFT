@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { giftData } from './data/giftData';
 import { MagicCircleCountdown } from './components/MagicCircleCountdown';
@@ -17,66 +17,100 @@ export function App() {
   const [isLocked, setIsLocked] = useState<boolean>(() => isBeforeUnlock());
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isOpened, setIsOpened] = useState(false);
+  const [exitedFullscreen, setExitedFullscreen] = useState(false);
+  const hadFullscreenRef = useRef(false);
 
-  // Enter fullscreen automatically on mount when allowed, or on first valid mobile/desktop gesture
-  useEffect(() => {
+  const requestFs = useCallback((): Promise<boolean> => {
     const el = document.documentElement as HTMLElement & {
       webkitRequestFullscreen?: () => Promise<void> | void;
     };
     const doc = document as Document & {
       webkitFullscreenElement?: Element | null;
     };
-    let entered = false;
+    if (document.fullscreenElement || doc.webkitFullscreenElement) {
+      return Promise.resolve(true);
+    }
+    if (el.requestFullscreen) {
+      return el
+        .requestFullscreen({ navigationUI: 'hide' })
+        .then(() => true)
+        .catch(() =>
+          // Retry without navigationUI option for older mobile WebViews
+          el
+            .requestFullscreen()
+            .then(() => true)
+            .catch(() => false)
+        );
+    }
+    if (el.webkitRequestFullscreen) {
+      return Promise.resolve(el.webkitRequestFullscreen())
+        .then(() => true)
+        .catch(() => false);
+    }
+    return Promise.resolve(false);
+  }, []);
 
-    const cleanup = () => {
+  // Enter fullscreen on first gesture and blank the screen if the user exits afterward
+  useEffect(() => {
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+    };
+
+    const removeGestureListeners = () => {
       window.removeEventListener('click', tryFullscreen);
       window.removeEventListener('touchend', tryFullscreen);
-      document.removeEventListener('fullscreenchange', onFsChange);
     };
 
     const onFsChange = () => {
-      if (document.fullscreenElement || doc.webkitFullscreenElement) {
-        entered = true;
-        cleanup();
+      const active = Boolean(document.fullscreenElement || doc.webkitFullscreenElement);
+      if (active) {
+        hadFullscreenRef.current = true;
+        setExitedFullscreen(false);
+        removeGestureListeners();
+      } else if (hadFullscreenRef.current) {
+        setExitedFullscreen(true);
       }
     };
 
     const tryFullscreen = () => {
-      if (entered || document.fullscreenElement || doc.webkitFullscreenElement) {
-        cleanup();
+      if (hadFullscreenRef.current) {
+        removeGestureListeners();
         return;
       }
-      if (el.requestFullscreen) {
-        el.requestFullscreen({ navigationUI: 'hide' })
-          .then(() => {
-            entered = true;
-            cleanup();
-          })
-          .catch(() => {
-            // Retry without navigationUI option for older mobile WebViews
-            el.requestFullscreen()
-              .then(() => {
-                entered = true;
-                cleanup();
-              })
-              .catch(() => {});
-          });
-      } else if (el.webkitRequestFullscreen) {
-        Promise.resolve(el.webkitRequestFullscreen())
-          .then(() => {
-            entered = true;
-            cleanup();
-          })
-          .catch(() => {});
-      }
+      requestFs().then((ok) => {
+        if (ok) {
+          hadFullscreenRef.current = true;
+          setExitedFullscreen(false);
+          removeGestureListeners();
+        }
+      });
     };
 
     document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
     window.addEventListener('click', tryFullscreen);
     window.addEventListener('touchend', tryFullscreen, { passive: true });
     tryFullscreen();
-    return cleanup;
-  }, []);
+    return () => {
+      removeGestureListeners();
+      document.removeEventListener('fullscreenchange', onFsChange);
+      document.removeEventListener('webkitfullscreenchange', onFsChange);
+    };
+  }, [requestFs]);
+
+  const handleReturnFullscreen = () => {
+    sound.unlock();
+    sound.playClick();
+    requestFs().then((ok) => {
+      if (ok) {
+        hadFullscreenRef.current = true;
+        setExitedFullscreen(false);
+      } else {
+        // Avoid trapping users if browser blocks re-entering fullscreen
+        setExitedFullscreen(false);
+      }
+    });
+  };
 
   const sealOpen = !isLocked || isPreviewing;
 
@@ -169,6 +203,23 @@ export function App() {
         )}
       </AnimatePresence>
       </div>
+
+      {exitedFullscreen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Return to fullscreen"
+          className="fixed inset-0 z-50 bg-[#141022] flex items-center justify-center p-6"
+        >
+          <button
+            type="button"
+            onClick={handleReturnFullscreen}
+            className="min-h-[48px] px-7 py-3 rounded-[4px] bg-champagne text-[#141022] text-xs uppercase tracking-[0.2em] font-semibold hover:bg-rose focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-champagne transition-colors cursor-pointer"
+          >
+            Back to fullscreen
+          </button>
+        </div>
+      )}
     </div>
   );
 }
