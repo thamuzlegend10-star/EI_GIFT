@@ -35,7 +35,7 @@ export const giftData = {
     date: 'January 1, 2027',
     paragraphs: [
       'We have known each other for so long, yet somehow December is when we actually started getting close. Looking back at the end of 2026, those random conversations ended up becoming the best part of my month.',
-      'It did not take long for talking to you to feel easy. Between school, dumb jokes, and late chats, I am genuinely glad we stopped just knowing each other from afar.',
+      'It did not take long for talking to you to feel easy. Between taekwondo practice, dumb jokes, and late chats, I am genuinely glad we stopped just knowing each other from afar.',
       'For 2027, I hope school goes lighter on you, you get calmer weekends and good sleep, and we keep getting closer than we are now. No rush, just glad you are here as the new year starts.',
     ],
     closing: 'Happy 2027, glad we got close.',
@@ -52,7 +52,7 @@ export const giftData = {
         season: 'Known Long Ago',
         title: 'Long Time No Real Talk',
         caption:
-          'Funny how we knew each other for so long before December finally gave us a reason to talk properly.',
+          'Same taekwondo club for so long, and somehow December finally got us talking properly.',
       },
       {
         id: 'mem-2',
@@ -104,7 +104,7 @@ export const giftData = {
         title: 'Good Days',
         prompt: 'Tap to unseal',
         message:
-          'More dumb jokes between classes and plans that actually make it out of the group chat.',
+          'More dumb jokes at taekwondo practice and plans that actually make it out of the group chat.',
       },
       {
         id: 'wish-4',
