@@ -13,6 +13,7 @@ import { SoundToggle } from './SoundToggle';
 
 interface KineticEditProps {
   isPreviewing: boolean;
+  isPaused?: boolean;
   onRewrap: () => void;
   onBackToSeal: () => void;
 }
@@ -213,6 +214,7 @@ function ContinueHint({
 
 export function KineticEdit({
   isPreviewing,
+  isPaused = false,
   onRewrap,
   onBackToSeal,
 }: KineticEditProps) {
@@ -226,7 +228,7 @@ export function KineticEdit({
   const prevSceneRef = useRef<number | null>(null);
 
   const isFinale = scene >= TOTAL_SCENES - 1;
-  const activePlay = playing && !prefersReduced && !isFinale;
+  const activePlay = playing && !prefersReduced && !isFinale && !isPaused;
   const sceneMs = SCENE_DURATIONS[scene];
 
   const go = useCallback((delta: number) => {
@@ -290,7 +292,7 @@ export function KineticEdit({
 
   // Sub-beat stepper for Beat 1 (Odometer), Beat 2 (Karaoke Sweep), and Beat 9 (Letter)
   useEffect(() => {
-    if (prefersReduced) return;
+    if (prefersReduced || isPaused) return;
     if (scene === 1) {
       const t = window.setTimeout(() => sound.playOdometerFlip(), 550);
       return () => window.clearTimeout(t);
@@ -309,7 +311,7 @@ export function KineticEdit({
         window.clearTimeout(t2);
       };
     }
-  }, [scene, prefersReduced, activePlay]);
+  }, [scene, prefersReduced, isPaused, activePlay]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -628,12 +630,12 @@ export function KineticEdit({
                   December Highlights
                 </p>
                 <p
-                  className="font-hand text-lg text-[#FFF3E3]/90 mb-4"
+                  className="font-hand text-base sm:text-lg text-[#FFF3E3]/90 mb-3 sm:mb-4"
                   style={{ textShadow: '0 2px 8px rgba(14,10,28,0.92)' }}
                 >
                   {giftData.memories.subtitle}
                 </p>
-                <div className="w-full max-w-3xl grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-5 px-2">
+                <div className="w-full max-w-3xl grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-5 px-2">
                   {giftData.memories.items.slice(0, 3).map((mem, i) => {
                     const flipped = flippedIds.includes(mem.id);
                     return (
@@ -646,7 +648,7 @@ export function KineticEdit({
                         initial={{ opacity: 0, y: 24 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ ...SPRING_TIGHT, delay: i * 0.1 }}
-                        className="relative h-[116px] sm:h-[220px] w-full text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-champagne rounded-[4px]"
+                        className="relative h-[104px] sm:h-[220px] w-full text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-champagne rounded-[4px]"
                         style={{ perspective: '900px' }}
                       >
                         <motion.div

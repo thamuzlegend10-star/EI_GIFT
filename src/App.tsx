@@ -13,11 +13,17 @@ function isBeforeUnlock(): boolean {
   return Date.now() < new Date(giftData.unlockDateIso).getTime();
 }
 
+function isPreviewAllowed(): boolean {
+  if (typeof window === 'undefined') return false;
+  return new URLSearchParams(window.location.search).get('preview') === '1';
+}
+
 export function App() {
   const [isLocked, setIsLocked] = useState<boolean>(() => isBeforeUnlock());
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isOpened, setIsOpened] = useState(false);
   const [exitedFullscreen, setExitedFullscreen] = useState(false);
+  const [previewAllowed] = useState<boolean>(() => isPreviewAllowed());
   const hadFullscreenRef = useRef(false);
 
   const requestFs = useCallback((): Promise<boolean> => {
@@ -171,11 +177,15 @@ export function App() {
               setIsLocked(false);
               setIsPreviewing(true);
             }}
-            onPreview={() => {
-              sound.unlock();
-              sound.playCoverOpen();
-              setIsPreviewing(true);
-            }}
+            onPreview={
+              previewAllowed
+                ? () => {
+                    sound.unlock();
+                    sound.playCoverOpen();
+                    setIsPreviewing(true);
+                  }
+                : undefined
+            }
           />
         ) : !isOpened ? (
           <div key="cover" className="relative">
@@ -197,6 +207,7 @@ export function App() {
           <KineticEdit
             key="keepsake"
             isPreviewing={isPreviewing}
+            isPaused={exitedFullscreen}
             onRewrap={handleRewrap}
             onBackToSeal={handleBackToSeal}
           />

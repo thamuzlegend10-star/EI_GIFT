@@ -18,7 +18,7 @@ export const giftData = {
   enableNewYearLock: true,
   unlockDateIso: '2027-01-01T00:00:00+07:00',
 
-  recipientName: 'My Favorite Person',
+  recipientName: 'Eileen',
   senderName: 'Always in your corner',
   editionLabel: 'NEW YEAR EDITION · 2027',
 
