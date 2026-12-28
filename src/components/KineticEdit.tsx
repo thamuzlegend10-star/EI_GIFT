@@ -7,13 +7,6 @@ import {
   useReducedMotion,
 } from 'framer-motion';
 import confetti from 'canvas-confetti';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Pause,
-  Play,
-  RotateCcw,
-} from 'lucide-react';
 import { giftData } from '../data/giftData';
 
 interface KineticEditProps {
@@ -41,12 +34,6 @@ const SCENE_DURATIONS = [
   4600, // 9: Wish 04: calm concentric ring bloom ("CALM")
   24000, // 10: Folded letter sheet (3 paragraphs revealed slowly one by one)
   0,    // 11: Finale receipt-style gift reveal
-];
-
-const SPEEDS = [
-  { label: '1×', mult: 1 },
-  { label: '0.75×', mult: 1.33 },
-  { label: '1.35×', mult: 0.74 },
 ];
 
 const TOTAL_SCENES = SCENE_DURATIONS.length;
@@ -87,13 +74,11 @@ export function KineticEdit({
   const [lyricIdx, setLyricIdx] = useState(0);
   const [letterStep, setLetterStep] = useState(0);
   const [flippedIds, setFlippedIds] = useState<string[]>([]);
-  const [speedIdx, setSpeedIdx] = useState(0);
   const [giftRevealed, setGiftRevealed] = useState(false);
 
-  const speed = SPEEDS[speedIdx];
   const isFinale = scene >= TOTAL_SCENES - 1;
   const activePlay = playing && !prefersReduced && !isFinale;
-  const sceneMs = Math.round(SCENE_DURATIONS[scene] * speed.mult);
+  const sceneMs = SCENE_DURATIONS[scene];
 
   const go = useCallback((delta: number) => {
     setMatchIdx(0);
@@ -105,14 +90,6 @@ export function KineticEdit({
       return next;
     });
   }, []);
-
-  const jumpTo = (i: number) => {
-    setMatchIdx(0);
-    setLyricIdx(0);
-    setLetterStep(0);
-    setScene(i);
-    if (i >= TOTAL_SCENES - 1) setPlaying(false);
-  };
 
   const replay = () => {
     setGiftRevealed(false);
@@ -152,8 +129,8 @@ export function KineticEdit({
   useEffect(() => {
     if (prefersReduced) return;
     if (scene === 2) {
-      const t1 = window.setTimeout(() => setMatchIdx(1), Math.round(1600 * speed.mult));
-      const t2 = window.setTimeout(() => setMatchIdx(2), Math.round(3200 * speed.mult));
+      const t1 = window.setTimeout(() => setMatchIdx(1), 1600);
+      const t2 = window.setTimeout(() => setMatchIdx(2), 3200);
       return () => {
         window.clearTimeout(t1);
         window.clearTimeout(t2);
@@ -161,19 +138,19 @@ export function KineticEdit({
     }
     if (scene === 3) {
       const timers = [1, 2, 3, 4].map((step) =>
-        window.setTimeout(() => setLyricIdx(step), Math.round(step * 620 * speed.mult))
+        window.setTimeout(() => setLyricIdx(step), step * 620)
       );
       return () => timers.forEach((id) => window.clearTimeout(id));
     }
     if (scene === 10 && activePlay) {
-      const t1 = window.setTimeout(() => setLetterStep(1), Math.round(8000 * speed.mult));
-      const t2 = window.setTimeout(() => setLetterStep(2), Math.round(16000 * speed.mult));
+      const t1 = window.setTimeout(() => setLetterStep(1), 8000);
+      const t2 = window.setTimeout(() => setLetterStep(2), 16000);
       return () => {
         window.clearTimeout(t1);
         window.clearTimeout(t2);
       };
     }
-  }, [scene, prefersReduced, speed.mult, activePlay]);
+  }, [scene, prefersReduced, activePlay]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -232,14 +209,6 @@ export function KineticEdit({
           </div>
 
           <div className="flex items-center gap-1 sm:gap-2">
-            <button
-              type="button"
-              onClick={() => setSpeedIdx((i) => (i + 1) % SPEEDS.length)}
-              aria-label={`Change playback speed, currently ${speed.label}`}
-              className="min-h-[44px] px-2.5 text-[11px] font-medium tabular-nums text-champagne hover:text-ink focus-visible:outline-2 focus-visible:outline-champagne rounded-lg cursor-pointer"
-            >
-              {speed.label}
-            </button>
             {isPreviewing && (
               <button
                 type="button"
@@ -914,85 +883,6 @@ export function KineticEdit({
             )}
           </AnimatePresence>
         </motion.main>
-
-        {/* Bottom edit timeline with GPU scaleX progress fill */}
-        <footer className="relative z-30 px-4 sm:px-7 py-3 bg-[#141022]/78 border-t border-[#FFF3E3]/14 shrink-0">
-          <div className="max-w-xl mx-auto flex items-center gap-2 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => go(-1)}
-              disabled={scene === 0}
-              aria-label="Previous beat"
-              className="w-11 h-11 rounded-lg bg-[#1D172C] border border-[#FFF3E3]/16 flex items-center justify-center text-ink disabled:opacity-35 disabled:cursor-not-allowed hover:border-champagne/70 focus-visible:outline-2 focus-visible:outline-champagne cursor-pointer shrink-0"
-            >
-              <ChevronLeft className="w-5 h-5" aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => (isFinale ? replay() : setPlaying((p) => !p))}
-              aria-label={isFinale ? 'Replay edit' : activePlay ? 'Pause edit' : 'Play edit'}
-              className="w-11 h-11 rounded-lg bg-champagne text-[#141022] flex items-center justify-center hover:bg-rose focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-champagne cursor-pointer shrink-0"
-            >
-              {activePlay ? (
-                <Pause className="w-4 h-4" aria-hidden="true" />
-              ) : (
-                <Play className="w-4 h-4" aria-hidden="true" />
-              )}
-            </button>
-
-            <div className="flex-1 flex items-center gap-1" role="tablist" aria-label="Edit timeline">
-              {SCENE_LABELS.map((label, i) => (
-                <button
-                  key={label}
-                  type="button"
-                  role="tab"
-                  aria-selected={i === scene}
-                  aria-label={`Jump to ${label}`}
-                  onClick={() => jumpTo(i)}
-                  className="h-11 flex-1 flex items-center cursor-pointer group focus-visible:outline-2 focus-visible:outline-champagne rounded"
-                >
-                  <span className="relative block w-full h-1.5 rounded-sm bg-[#FFF3E3]/24 overflow-hidden">
-                    {i < scene && <span className="absolute inset-0 bg-rose/85" />}
-                    {i === scene && (
-                      <motion.span
-                        key={`${scene}-${speedIdx}-${activePlay ? 'p' : 's'}`}
-                        initial={{ scaleX: activePlay ? 0 : 1 }}
-                        animate={{ scaleX: 1 }}
-                        transition={
-                          activePlay
-                            ? { duration: sceneMs / 1000, ease: 'linear' }
-                            : { duration: 0.2 }
-                        }
-                        style={{ transformOrigin: 'left' }}
-                        className="absolute inset-0 bg-champagne will-change-transform"
-                      />
-                    )}
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={replay}
-              aria-label="Replay edit"
-              className="w-11 h-11 rounded-lg bg-[#1D172C] border border-[#FFF3E3]/16 flex items-center justify-center text-ink hover:border-champagne/70 focus-visible:outline-2 focus-visible:outline-champagne cursor-pointer shrink-0"
-            >
-              <RotateCcw className="w-4 h-4" aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => go(1)}
-              disabled={isFinale}
-              aria-label="Next beat"
-              className="w-11 h-11 rounded-lg bg-[#1D172C] border border-[#FFF3E3]/16 flex items-center justify-center text-ink disabled:opacity-35 disabled:cursor-not-allowed hover:border-champagne/70 focus-visible:outline-2 focus-visible:outline-champagne cursor-pointer shrink-0"
-            >
-              <ChevronRight className="w-5 h-5" aria-hidden="true" />
-            </button>
-          </div>
-        </footer>
       </motion.div>
     </MotionConfig>
   );
