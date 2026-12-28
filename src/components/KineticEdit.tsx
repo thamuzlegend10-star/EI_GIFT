@@ -56,6 +56,161 @@ const SCENE_LABELS = [
 const ECHO_SHADOW = (color: string) =>
   `2px 2px 0 ${color}, 5px 5px 0 rgba(20, 16, 34, 0.72)`;
 
+type HintVariant = 'notes' | 'sleep' | 'luck' | 'fun' | 'chill';
+
+function ContinueHint({
+  variant,
+  label,
+  onClick,
+}: {
+  variant: HintVariant;
+  label: string;
+  onClick: () => void;
+}) {
+  if (variant === 'notes') {
+    // 3D card-flip tab entrance + gentle swipe-left tug loop
+    return (
+      <div className="mt-4" style={{ perspective: '600px' }}>
+        <motion.button
+          type="button"
+          onClick={onClick}
+          initial={{ opacity: 0, rotateX: -72, y: 12 }}
+          animate={{ opacity: 1, rotateX: 0, y: 0 }}
+          transition={{ delay: 0.48, duration: 0.55, ease: EASE_OUT_EXPO }}
+          className="group min-h-[44px] px-5 inline-flex items-center gap-3 rounded-[4px] bg-[#141022]/88 border border-[#F5BA72]/60 text-[11px] uppercase tracking-[0.18em] text-[#F5BA72] hover:bg-[#F5BA72] hover:text-[#141022] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-champagne transition-colors cursor-pointer will-change-transform"
+        >
+          <span>{label}</span>
+          <motion.span
+            aria-hidden="true"
+            animate={{ x: [0, -5, 0] }}
+            transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
+            className="inline-flex items-center gap-1"
+          >
+            <span className="w-1.5 h-2.5 rounded-[1px] border border-current opacity-60" />
+            <span className="w-1.5 h-2.5 rounded-[1px] bg-current" />
+          </motion.span>
+        </motion.button>
+      </div>
+    );
+  }
+
+  if (variant === 'sleep') {
+    // Dreamy curtain clip reveal + slow breathing opacity pulse
+    return (
+      <motion.div
+        initial={{ opacity: 0, clipPath: 'inset(0 0 100% 0)' }}
+        animate={{ opacity: 1, clipPath: 'inset(0 0 0% 0)' }}
+        transition={{ delay: 0.55, duration: 0.72, ease: EASE_OUT_EXPO }}
+        className="mt-6 flex justify-center"
+      >
+        <motion.button
+          type="button"
+          onClick={onClick}
+          animate={{ opacity: [0.76, 1, 0.76], y: [0, -2, 0] }}
+          transition={{ duration: 3.1, repeat: Infinity, ease: 'easeInOut' }}
+          className="min-h-[44px] px-5 inline-flex items-center gap-2.5 rounded-full bg-[#141022]/86 border border-[#F5BA72]/55 text-[11px] uppercase tracking-[0.18em] text-[#F5BA72] hover:bg-[#F5BA72] hover:text-[#141022] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5BA72] transition-colors cursor-pointer will-change-transform"
+        >
+          <span aria-hidden="true" className="w-2 h-2 rounded-full border-l-2 border-b-2 border-current -rotate-12 inline-block" />
+          <span>{label}</span>
+        </motion.button>
+      </motion.div>
+    );
+  }
+
+  if (variant === 'luck') {
+    // Diagonal whip-snap + vermilion slash line draw
+    return (
+      <motion.div
+        initial={{ opacity: 0, x: -34, skewX: -16 }}
+        animate={{ opacity: 1, x: 0, skewX: 0 }}
+        transition={{ delay: 0.5, duration: 0.45, ease: EASE_SNAP }}
+        className="mt-6 flex justify-center"
+      >
+        <button
+          type="button"
+          onClick={onClick}
+          className="relative min-h-[44px] px-5 inline-flex items-center gap-2.5 rounded-[3px] bg-[#141022]/88 border border-[#F09BB0]/55 text-[11px] uppercase tracking-[0.18em] text-[#F09BB0] hover:bg-[#B33834] hover:border-[#B33834] hover:text-[#FFF3E3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F09BB0] transition-colors cursor-pointer overflow-hidden"
+        >
+          <span>{label}</span>
+          <motion.span
+            aria-hidden="true"
+            animate={{ x: [0, 5, 0] }}
+            transition={{ duration: 1.2, repeat: Infinity, ease: EASE_SNAP }}
+            className="inline-block w-3 h-[2px] bg-current rounded-full"
+          />
+          <motion.span
+            aria-hidden="true"
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            transition={{ delay: 0.72, duration: 0.45, ease: EASE_OUT_EXPO }}
+            style={{ transformOrigin: 'left' }}
+            className="absolute bottom-0 inset-x-0 h-[2px] bg-[#B33834]"
+          />
+        </button>
+      </motion.div>
+    );
+  }
+
+  if (variant === 'fun') {
+    // Playful elastic drop + hopping wave trio of dots
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: -16, scale: 0.78 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ ...SPRING_ELASTIC, delay: 0.48 }}
+        className="mt-6 flex justify-center"
+      >
+        <button
+          type="button"
+          onClick={onClick}
+          className="min-h-[44px] px-5 inline-flex items-center gap-2.5 rounded-full bg-[#141022]/86 border border-[#7EB8A6]/65 text-[11px] uppercase tracking-[0.18em] text-[#7EB8A6] hover:bg-[#7EB8A6] hover:text-[#141022] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7EB8A6] transition-colors cursor-pointer will-change-transform"
+        >
+          <span>{label}</span>
+          <span aria-hidden="true" className="inline-flex items-center gap-1">
+            {[0, 1, 2].map((d) => (
+              <motion.span
+                key={d}
+                animate={{ y: [0, -4, 0] }}
+                transition={{
+                  duration: 0.95,
+                  repeat: Infinity,
+                  delay: d * 0.14,
+                  ease: 'easeInOut',
+                }}
+                className="w-1.5 h-1.5 rounded-full bg-current"
+              />
+            ))}
+          </span>
+        </button>
+      </motion.div>
+    );
+  }
+
+  // chill: gentle calm fade + expanding concentric lavender ripple ring
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.92 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ delay: 0.52, duration: 0.7, ease: EASE_OUT_EXPO }}
+      className="mt-6 relative inline-flex items-center justify-center"
+    >
+      <motion.span
+        aria-hidden="true"
+        animate={{ scale: [0.95, 1.24], opacity: [0.48, 0] }}
+        transition={{ duration: 2.8, repeat: Infinity, ease: EASE_OUT_EXPO }}
+        className="pointer-events-none absolute inset-0 rounded-full border border-[#C9A4E8] will-change-transform"
+      />
+      <button
+        type="button"
+        onClick={onClick}
+        className="relative z-10 min-h-[44px] px-5 inline-flex items-center gap-2 rounded-full bg-[#141022]/88 border border-[#C9A4E8]/65 text-[11px] uppercase tracking-[0.18em] text-[#C9A4E8] hover:bg-[#C9A4E8] hover:text-[#141022] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C9A4E8] transition-colors cursor-pointer"
+      >
+        <span>{label}</span>
+      </button>
+    </motion.div>
+  );
+}
+
 export function KineticEdit({
   isPreviewing,
   onRewrap,
@@ -535,6 +690,14 @@ export function KineticEdit({
                     );
                   })}
                 </div>
+                <ContinueHint
+                  variant="notes"
+                  label="Swipe left or tap to continue"
+                  onClick={() => {
+                    sound.unlock();
+                    go(1);
+                  }}
+                />
               </motion.section>
             )}
 
@@ -570,6 +733,14 @@ export function KineticEdit({
                 >
                   {giftData.wishes.items[0].message}
                 </motion.p>
+                <ContinueHint
+                  variant="sleep"
+                  label="Next wish · Luck"
+                  onClick={() => {
+                    sound.unlock();
+                    go(1);
+                  }}
+                />
               </motion.section>
             )}
 
@@ -612,6 +783,14 @@ export function KineticEdit({
                 >
                   {giftData.wishes.items[1].message}
                 </motion.p>
+                <ContinueHint
+                  variant="luck"
+                  label="Next wish · Fun"
+                  onClick={() => {
+                    sound.unlock();
+                    go(1);
+                  }}
+                />
               </motion.section>
             )}
 
@@ -650,6 +829,14 @@ export function KineticEdit({
                 >
                   {giftData.wishes.items[2].message}
                 </motion.p>
+                <ContinueHint
+                  variant="fun"
+                  label="Next wish · Chill"
+                  onClick={() => {
+                    sound.unlock();
+                    go(1);
+                  }}
+                />
               </motion.section>
             )}
 
@@ -693,6 +880,14 @@ export function KineticEdit({
                 >
                   {giftData.wishes.items[3].message}
                 </motion.p>
+                <ContinueHint
+                  variant="chill"
+                  label="Read the letter"
+                  onClick={() => {
+                    sound.unlock();
+                    go(1);
+                  }}
+                />
               </motion.section>
             )}
 
