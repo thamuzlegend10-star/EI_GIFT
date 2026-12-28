@@ -24,16 +24,15 @@ const SPRING_ELASTIC = { type: 'spring' as const, stiffness: 300, damping: 18, m
 const SCENE_DURATIONS = [
   3800, // 0: Masked kinetic opener + ink underline
   3800, // 1: Vertical odometer roll (2026 -> 2027)
-  4800, // 2: Locked-anchor match cut ("You" stays fixed while lines cut)
-  4200, // 3: Word-by-word karaoke sweep
-  3800, // 4: Refined blinking eyes + curved arc text
-  7500, // 5: Interactive 3D flip memory cards
-  4600, // 6: Wish 01: baseline mask curtain rise ("REST")
-  4600, // 7: Wish 02: diagonal whip-snap + slash line ("BOLD")
-  4600, // 8: Wish 03: harmonic per-letter bounce wave ("JOY")
-  4600, // 9: Wish 04: calm concentric ring bloom ("CALM")
-  24000, // 10: Folded letter sheet (3 paragraphs revealed slowly one by one)
-  0,    // 11: Finale receipt-style gift reveal
+  4200, // 2: Word-by-word karaoke sweep
+  3800, // 3: Refined blinking eyes + curved arc text
+  7500, // 4: Interactive 3D flip memory cards
+  4600, // 5: Wish 01: baseline mask curtain rise ("SLEEP")
+  4600, // 6: Wish 02: diagonal whip-snap + slash line ("LUCK")
+  4600, // 7: Wish 03: harmonic per-letter bounce wave ("FUN")
+  4600, // 8: Wish 04: calm concentric ring bloom ("CHILL")
+  24000, // 9: Folded letter sheet (3 paragraphs revealed slowly one by one)
+  0,    // 10: Finale receipt-style gift reveal
 ];
 
 const TOTAL_SCENES = SCENE_DURATIONS.length;
@@ -41,26 +40,19 @@ const TOTAL_SCENES = SCENE_DURATIONS.length;
 const SCENE_LABELS = [
   'Intro',
   'Year',
-  'Match',
   'Line',
   'Eyes',
   'Notes',
-  'Rest',
-  'Bold',
-  'Joy',
-  'Calm',
+  'Sleep',
+  'Luck',
+  'Fun',
+  'Chill',
   'Letter',
   'Gift',
 ];
 
 const ECHO_SHADOW = (color: string) =>
   `2px 2px 0 ${color}, 5px 5px 0 rgba(20, 16, 34, 0.72)`;
-
-const MATCH_LINES = [
-  'were around for so long',
-  'made December my favorite month',
-  'made talking feel easy fast',
-];
 
 export function KineticEdit({
   isPreviewing,
@@ -70,7 +62,6 @@ export function KineticEdit({
   const prefersReduced = useReducedMotion();
   const [scene, setScene] = useState(0);
   const [playing, setPlaying] = useState(!prefersReduced);
-  const [matchIdx, setMatchIdx] = useState(0);
   const [lyricIdx, setLyricIdx] = useState(0);
   const [letterStep, setLetterStep] = useState(0);
   const [flippedIds, setFlippedIds] = useState<string[]>([]);
@@ -81,7 +72,6 @@ export function KineticEdit({
   const sceneMs = SCENE_DURATIONS[scene];
 
   const go = useCallback((delta: number) => {
-    setMatchIdx(0);
     setLyricIdx(0);
     setLetterStep(0);
     setScene((prev) => {
@@ -93,7 +83,6 @@ export function KineticEdit({
 
   const replay = () => {
     setGiftRevealed(false);
-    setMatchIdx(0);
     setLyricIdx(0);
     setLetterStep(0);
     setFlippedIds([]);
@@ -113,7 +102,6 @@ export function KineticEdit({
   useEffect(() => {
     if (!activePlay || !sceneMs) return;
     const id = window.setTimeout(() => {
-      setMatchIdx(0);
       setLyricIdx(0);
       setLetterStep(0);
       setScene((prev) => {
@@ -125,24 +113,16 @@ export function KineticEdit({
     return () => window.clearTimeout(id);
   }, [scene, activePlay, sceneMs]);
 
-  // Sub-beat stepper for Beat 2 (Match Cut) and Beat 3 (Karaoke Sweep)
+  // Sub-beat stepper for Beat 2 (Karaoke Sweep) and Beat 9 (Letter)
   useEffect(() => {
     if (prefersReduced) return;
     if (scene === 2) {
-      const t1 = window.setTimeout(() => setMatchIdx(1), 1600);
-      const t2 = window.setTimeout(() => setMatchIdx(2), 3200);
-      return () => {
-        window.clearTimeout(t1);
-        window.clearTimeout(t2);
-      };
-    }
-    if (scene === 3) {
       const timers = [1, 2, 3, 4].map((step) =>
         window.setTimeout(() => setLyricIdx(step), step * 620)
       );
       return () => timers.forEach((id) => window.clearTimeout(id));
     }
-    if (scene === 10 && activePlay) {
+    if (scene === 9 && activePlay) {
       const t1 = window.setTimeout(() => setLetterStep(1), 8000);
       const t2 = window.setTimeout(() => setLetterStep(2), 16000);
       return () => {
@@ -341,51 +321,10 @@ export function KineticEdit({
               </motion.section>
             )}
 
-            {/* 2: Locked-anchor match cut ("You" anchored dead center while lines cut) */}
+            {/* 2: Word-by-word karaoke beat emphasis sweep */}
             {scene === 2 && (
               <motion.section
                 key="s2"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0, scale: 1.12 }}
-                transition={{ duration: 0.34, ease: EASE_OUT_EXPO }}
-                className="text-center max-w-2xl px-3"
-              >
-                <p
-                  className="text-[11px] uppercase tracking-[0.26em] text-champagne font-medium mb-4"
-                  style={{ textShadow: '0 2px 10px rgba(14,10,28,0.95)' }}
-                >
-                  Somehow in December
-                </p>
-                <div className="flex flex-col items-center">
-                  <span
-                    className="font-serif text-7xl sm:text-9xl font-semibold text-ink leading-none mb-4"
-                    style={{ textShadow: ECHO_SHADOW('#F09BB0') }}
-                  >
-                    You
-                  </span>
-                  <div className="min-h-[68px] sm:min-h-[78px] w-full flex items-center justify-center py-2">
-                    <AnimatePresence mode="wait">
-                      <motion.p
-                        key={matchIdx}
-                        initial={{ y: 18, opacity: 0 }}
-                        animate={{ y: 0, opacity: 1 }}
-                        exit={{ y: -18, opacity: 0 }}
-                        transition={{ duration: 0.24, ease: EASE_SNAP }}
-                        className="font-hand text-2xl sm:text-4xl leading-snug text-[#FFF3E3] bg-[#141022]/82 border border-[#F09BB0]/45 rounded-lg px-5 py-2.5 text-balance"
-                      >
-                        {MATCH_LINES[matchIdx]}
-                      </motion.p>
-                    </AnimatePresence>
-                  </div>
-                </div>
-              </motion.section>
-            )}
-
-            {/* 3: Word-by-word karaoke beat emphasis sweep */}
-            {scene === 3 && (
-              <motion.section
-                key="s3"
                 initial={{ opacity: 0, scale: 0.94 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, x: -64 }}
@@ -420,10 +359,10 @@ export function KineticEdit({
               </motion.section>
             )}
 
-            {/* 4: Symmetrical blinking geometric eyes + curved arc text (ref.mp4 homage) */}
-            {scene === 4 && (
+            {/* 3: Symmetrical blinking geometric eyes + curved arc text (ref.mp4 homage) */}
+            {scene === 3 && (
               <motion.section
-                key="s4"
+                key="s3"
                 initial={{ opacity: 0, x: 56 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, scale: 1.08 }}
@@ -490,10 +429,10 @@ export function KineticEdit({
               </motion.section>
             )}
 
-            {/* 5: Interactive 3D flip keepsake memory cards (old page 6 Focus removed) */}
-            {scene === 5 && (
+            {/* 4: Interactive 3D flip keepsake memory cards */}
+            {scene === 4 && (
               <motion.section
-                key="s5"
+                key="s4"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, x: -72 }}
@@ -572,10 +511,10 @@ export function KineticEdit({
               </motion.section>
             )}
 
-            {/* 6: Wish 01: Baseline mask curtain rise */}
-            {scene === 6 && (
+            {/* 5: Wish 01: Baseline mask curtain rise */}
+            {scene === 5 && (
               <motion.section
-                key="s6"
+                key="s5"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, y: -30 }}
@@ -590,10 +529,10 @@ export function KineticEdit({
                     initial={{ y: '108%' }}
                     animate={{ y: '0%' }}
                     transition={{ duration: 0.56, ease: EASE_OUT_EXPO }}
-                    className="font-serif text-6xl sm:text-9xl font-semibold tracking-tight text-ink leading-none will-change-transform"
+                    className="font-serif text-5xl sm:text-8xl font-semibold tracking-tight text-ink leading-none will-change-transform"
                     style={{ textShadow: ECHO_SHADOW('#F5BA72') }}
                   >
-                    REST
+                    SLEEP
                   </motion.h2>
                 </div>
                 <motion.p
@@ -607,10 +546,10 @@ export function KineticEdit({
               </motion.section>
             )}
 
-            {/* 7: Wish 02: Diagonal whip-snap + vermilion slash accent */}
-            {scene === 7 && (
+            {/* 6: Wish 02: Diagonal whip-snap + vermilion slash accent */}
+            {scene === 6 && (
               <motion.section
-                key="s7"
+                key="s6"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, x: 80 }}
@@ -625,10 +564,10 @@ export function KineticEdit({
                     initial={{ x: -110, skewX: -20, opacity: 0 }}
                     animate={{ x: 0, skewX: 0, opacity: 1 }}
                     transition={{ duration: 0.46, ease: EASE_SNAP }}
-                    className="font-serif text-6xl sm:text-9xl font-semibold tracking-tight text-ink leading-none will-change-transform"
+                    className="font-serif text-5xl sm:text-8xl font-semibold tracking-tight text-ink leading-none will-change-transform"
                     style={{ textShadow: ECHO_SHADOW('#B33834') }}
                   >
-                    BOLD
+                    LUCK
                   </motion.h2>
                   <motion.div
                     initial={{ scaleX: 0 }}
@@ -649,10 +588,10 @@ export function KineticEdit({
               </motion.section>
             )}
 
-            {/* 8: Wish 03: Harmonic elastic letter bounce wave */}
-            {scene === 8 && (
+            {/* 7: Wish 03: Harmonic elastic letter bounce wave */}
+            {scene === 7 && (
               <motion.section
-                key="s8"
+                key="s7"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, scale: 1.16 }}
@@ -663,13 +602,13 @@ export function KineticEdit({
                   Wish 03
                 </p>
                 <h2 className="flex items-center justify-center gap-1.5 sm:gap-2.5 mb-5">
-                  {['J', 'O', 'Y'].map((ch, i) => (
+                  {['F', 'U', 'N'].map((ch, i) => (
                     <motion.span
                       key={ch}
                       initial={{ y: -52, opacity: 0, scale: 0.55 }}
                       animate={{ y: 0, opacity: 1, scale: 1 }}
                       transition={{ ...SPRING_ELASTIC, delay: i * 0.11 }}
-                      className="font-serif text-7xl sm:text-9xl font-semibold text-ink inline-block leading-none will-change-transform"
+                      className="font-serif text-6xl sm:text-8xl font-semibold text-ink inline-block leading-none will-change-transform"
                       style={{ textShadow: ECHO_SHADOW('#7EB8A6') }}
                     >
                       {ch}
@@ -687,10 +626,10 @@ export function KineticEdit({
               </motion.section>
             )}
 
-            {/* 9: Wish 04: Calm concentric ring bloom */}
-            {scene === 9 && (
+            {/* 8: Wish 04: Calm concentric ring bloom */}
+            {scene === 8 && (
               <motion.section
-                key="s9"
+                key="s8"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, scale: 0.94 }}
@@ -714,10 +653,10 @@ export function KineticEdit({
                   initial={{ opacity: 0, scale: 0.9, y: 12 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   transition={{ duration: 0.72, ease: EASE_OUT_EXPO }}
-                  className="relative z-10 font-serif text-6xl sm:text-9xl font-semibold tracking-tight text-ink leading-none mb-5"
+                  className="relative z-10 font-serif text-5xl sm:text-8xl font-semibold tracking-tight text-ink leading-none mb-5"
                   style={{ textShadow: ECHO_SHADOW('#C9A4E8') }}
                 >
-                  CALM
+                  CHILL
                 </motion.h2>
                 <motion.p
                   initial={{ opacity: 0, y: 14 }}
@@ -730,72 +669,86 @@ export function KineticEdit({
               </motion.section>
             )}
 
-            {/* 10: Folded washi letter sheet sliding up with paragraph-by-paragraph pace */}
-            {scene === 10 && (
+            {/* 9: Folded washi letter sheet sliding up with paragraph-by-paragraph pace */}
+            {scene === 9 && (
               <motion.section
-                key="s10"
+                key="s9"
                 initial={{ opacity: 0, y: 36 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -20 }}
                 transition={{ duration: 0.95, ease: EASE_OUT_EXPO }}
-                className="w-full max-w-lg bg-[#F6EFE2] text-[#1A1526] border border-[#FFF3E3]/50 rounded-[4px] p-6 sm:p-10 shadow-[0_24px_56px_-18px_rgba(4,2,10,0.88)] will-change-transform"
+                className="w-full max-w-lg flex flex-col items-center gap-4 will-change-transform"
               >
-                <div className="flex items-baseline justify-between border-b border-[#1A1526]/16 pb-3 mb-5">
-                  <span className="text-[10px] uppercase tracking-[0.2em] text-[#B33834] font-medium">
-                    Letter · {letterStep + 1} / {giftData.letter.paragraphs.length}
-                  </span>
-                  <span className="text-[11px] text-[#564A5E]">
-                    {giftData.letter.date}
-                  </span>
+                <div className="w-full bg-[#F6EFE2] text-[#1A1526] border border-[#FFF3E3]/50 rounded-[4px] p-6 sm:p-10 shadow-[0_24px_56px_-18px_rgba(4,2,10,0.88)]">
+                  <div className="flex items-baseline justify-between border-b border-[#1A1526]/16 pb-3 mb-5">
+                    <span className="text-[10px] uppercase tracking-[0.2em] text-[#B33834] font-medium">
+                      Letter · {letterStep + 1} / {giftData.letter.paragraphs.length}
+                    </span>
+                    <span className="text-[11px] text-[#564A5E]">
+                      {giftData.letter.date}
+                    </span>
+                  </div>
+
+                  <h2 className="font-serif text-2xl sm:text-3xl font-medium text-[#1A1526] leading-tight mb-4 text-balance">
+                    {giftData.letter.title}
+                  </h2>
+
+                  <div className="min-h-[120px] sm:min-h-[136px] flex items-center">
+                    <AnimatePresence mode="wait">
+                      <motion.p
+                        key={letterStep}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -8 }}
+                        transition={{ duration: 0.68, ease: EASE_OUT_EXPO }}
+                        className="text-[15px] sm:text-base text-[#2E2538] leading-[1.75]"
+                      >
+                        {giftData.letter.paragraphs[letterStep]}
+                      </motion.p>
+                    </AnimatePresence>
+                  </div>
+
+                  <div className="mt-5 pt-4 border-t border-dashed border-[#1A1526]/18 flex items-center justify-between gap-3">
+                    {letterStep < giftData.letter.paragraphs.length - 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlaying(false);
+                          setLetterStep((s) => Math.min(giftData.letter.paragraphs.length - 1, s + 1));
+                        }}
+                        className="min-h-[44px] px-4 rounded-[3px] border border-[#1A1526]/30 text-[11px] uppercase tracking-[0.16em] text-[#1A1526] hover:bg-[#1A1526] hover:text-[#F6EFE2] focus-visible:outline-2 focus-visible:outline-[#B33834] transition-colors cursor-pointer"
+                      >
+                        Read next paragraph
+                      </button>
+                    ) : (
+                      <p className="font-hand text-2xl text-[#B33834]">
+                        {giftData.letter.closing}
+                      </p>
+                    )}
+                    <span className="text-[10px] uppercase tracking-[0.16em] text-[#564A5E]">
+                      {giftData.letter.signature}
+                    </span>
+                  </div>
                 </div>
 
-                <h2 className="font-serif text-2xl sm:text-3xl font-medium text-[#1A1526] leading-tight mb-4 text-balance">
-                  {giftData.letter.title}
-                </h2>
-
-                <div className="min-h-[120px] sm:min-h-[136px] flex items-center">
-                  <AnimatePresence mode="wait">
-                    <motion.p
-                      key={letterStep}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
-                      transition={{ duration: 0.68, ease: EASE_OUT_EXPO }}
-                      className="text-[15px] sm:text-base text-[#2E2538] leading-[1.75]"
-                    >
-                      {giftData.letter.paragraphs[letterStep]}
-                    </motion.p>
-                  </AnimatePresence>
-                </div>
-
-                <div className="mt-5 pt-4 border-t border-dashed border-[#1A1526]/18 flex items-center justify-between gap-3">
-                  {letterStep < giftData.letter.paragraphs.length - 1 ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPlaying(false);
-                        setLetterStep((s) => Math.min(giftData.letter.paragraphs.length - 1, s + 1));
-                      }}
-                      className="min-h-[44px] px-4 rounded-[3px] border border-[#1A1526]/30 text-[11px] uppercase tracking-[0.16em] text-[#1A1526] hover:bg-[#1A1526] hover:text-[#F6EFE2] focus-visible:outline-2 focus-visible:outline-[#B33834] transition-colors cursor-pointer"
-                    >
-                      Read next paragraph
-                    </button>
-                  ) : (
-                    <p className="font-hand text-2xl text-[#B33834]">
-                      {giftData.letter.closing}
-                    </p>
-                  )}
-                  <span className="text-[10px] uppercase tracking-[0.16em] text-[#564A5E]">
-                    {giftData.letter.signature}
-                  </span>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => go(1)}
+                  className={`min-h-[44px] px-5 rounded-full bg-[#141022]/84 border text-[11px] uppercase tracking-[0.18em] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-champagne ${
+                    !activePlay || letterStep >= giftData.letter.paragraphs.length - 1
+                      ? 'border-champagne/75 text-champagne hover:bg-champagne hover:text-[#141022]'
+                      : 'border-[#FFF3E3]/24 text-[#FFF3E3]/82 hover:border-champagne/75 hover:text-champagne'
+                  }`}
+                >
+                  Swipe left or tap to continue
+                </button>
               </motion.section>
             )}
 
-            {/* 11: Finale keepsake receipt / ticket with minimal MLBB gift line */}
-            {scene === 11 && (
+            {/* 10: Finale keepsake receipt / ticket with minimal MLBB gift line */}
+            {scene === 10 && (
               <motion.section
-                key="s11"
+                key="s10"
                 initial={{ opacity: 0, scale: 0.92, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 transition={{ duration: 0.55, ease: EASE_OUT_EXPO }}

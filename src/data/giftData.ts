@@ -85,18 +85,18 @@ export const giftData = {
       {
         id: 'wish-1',
         number: '01',
-        title: 'Slow Mornings',
+        title: 'Actual Sleep',
         prompt: 'Tap to unseal',
         message:
-          'Long weekend sleep-ins, zero rushed mornings, and real rest after exhausting school weeks.',
+          'More nights where you actually sleep early instead of fighting your own sleep schedule. Morning alarms should hurt less in 2027.',
       },
       {
         id: 'wish-2',
         number: '02',
-        title: 'Quiet Courage',
+        title: 'Small Luck',
         prompt: 'Tap to unseal',
         message:
-          'Whenever something feels intimidating in 2027, trust yourself enough to try anyway.',
+          'Easy questions on tests and zero lag when you play rank. Hope the canteen never runs out of your favorite snack either.',
       },
       {
         id: 'wish-3',
@@ -104,15 +104,15 @@ export const giftData = {
         title: 'Good Days',
         prompt: 'Tap to unseal',
         message:
-          'More laughs between classes, smoother rank games, and days that fly by for all the right reasons.',
+          'More dumb jokes between classes and plans that actually make it out of the group chat.',
       },
       {
         id: 'wish-4',
         number: '04',
-        title: 'Lighter Mind',
+        title: 'Less Stress',
         prompt: 'Tap to unseal',
         message:
-          'Less overthinking at night, and the reminder that you never have to carry everything by yourself.',
+          'No freeloaders in group projects and way less overthinking before bed. Anytime you need to rant, I am around.',
       },
     ] as WishItem[],
   },
