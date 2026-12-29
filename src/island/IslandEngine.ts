@@ -142,6 +142,8 @@ export class IslandEngine {
   private staticLights: StaticLight[] = [];
 
   private zoom = 3; // integer 2..5
+  private isPortrait = false;
+  private horizonY = 75;
   private camX = 0;
   private camY = 0;
   private timeOfDay: TimeOfDay = 'noon';
@@ -357,20 +359,31 @@ export class IslandEngine {
       return;
     }
 
-    const nextZoom = this.ambient ? (w >= 1400 && h >= 840 ? 3 : 2) : this.zoom;
-    const nextBw = Math.max(120, Math.ceil(w / nextZoom) + 2);
-    const nextBh = Math.max(80, Math.ceil(h / nextZoom) + 2);
+    const nextPortrait = this.ambient && h > w;
+    const nextZoom = this.ambient ? (nextPortrait ? 1 : w >= 1400 && h >= 840 ? 3 : 2) : this.zoom;
+    const dpr = nextPortrait ? Math.min(2, window.devicePixelRatio || 1) : 1;
+    const dispW = Math.round(w * dpr);
+    const dispH = Math.round(h * dpr);
+    // On portrait phones, fit the full ~486px island width like laptop instead of cropping to ~197px
+    const nextBw = nextPortrait
+      ? 486
+      : Math.max(120, Math.ceil(w / nextZoom) + 2);
+    const nextBh = nextPortrait
+      ? Math.max(320, Math.min(1120, Math.round(486 * (h / w))))
+      : Math.max(80, Math.ceil(h / nextZoom) + 2);
     const changed =
-      this.displayCanvas.width !== w ||
-      this.displayCanvas.height !== h ||
+      this.displayCanvas.width !== dispW ||
+      this.displayCanvas.height !== dispH ||
+      this.isPortrait !== nextPortrait ||
       this.zoom !== nextZoom ||
       this.buffer.width !== nextBw ||
       this.buffer.height !== nextBh;
 
     if (changed || force) {
+      this.isPortrait = nextPortrait;
       this.zoom = nextZoom;
-      if (this.displayCanvas.width !== w) this.displayCanvas.width = w;
-      if (this.displayCanvas.height !== h) this.displayCanvas.height = h;
+      if (this.displayCanvas.width !== dispW) this.displayCanvas.width = dispW;
+      if (this.displayCanvas.height !== dispH) this.displayCanvas.height = dispH;
       this.displayCtx.imageSmoothingEnabled = false;
       if (this.buffer.width !== nextBw || this.buffer.height !== nextBh) {
         this.buffer.width = nextBw;
@@ -379,8 +392,23 @@ export class IslandEngine {
       }
       this.ctx.imageSmoothingEnabled = false;
       if (this.ambient) {
-        this.camX = this.buffer.width < 320 ? 18 : -18;
-        this.camY = this.buffer.height < 260 ? 158 : this.buffer.height > 380 ? 166 : 172;
+        if (this.isPortrait) {
+          this.camX = -4;
+          this.camY = 166;
+        } else {
+          this.camX = this.buffer.width < 320 ? 18 : -18;
+          this.camY = this.buffer.height < 260 ? 158 : this.buffer.height > 380 ? 166 : 172;
+        }
+        const oy = Math.floor(this.buffer.height / 2) - Math.floor(this.camY);
+        const targetHorizon = this.isPortrait
+          ? Math.max(96, Math.min(Math.round(this.buffer.height * 0.48), oy + 92))
+          : Math.round(this.buffer.height * 0.25);
+        if (this.horizonY !== targetHorizon) {
+          this.horizonY = targetHorizon;
+          this.skyDirty = true;
+        }
+      } else {
+        this.horizonY = Math.round(this.buffer.height * 0.25);
       }
       this.lastTs = performance.now();
       this.renderWorld();
@@ -502,8 +530,8 @@ export class IslandEngine {
       this.flashAlpha = 0;
     }
 
-    const isMobile = this.buffer.width < 320;
-    const spawnSpanX = isMobile ? this.buffer.width + 60 : 460;
+    const isMobile = this.isPortrait || this.buffer.width < 320;
+    const spawnSpanX = this.isPortrait ? this.buffer.width + 20 : isMobile ? this.buffer.width + 60 : 460;
     const maxP = isRain ? (isMobile ? 95 : 190) : isSnow ? (isMobile ? 80 : 155) : isMobile ? 42 : 85;
     if (this.particles.length < maxP) {
       // Multi-depth sakura petals / autumn maple leaves spawned across visible viewport
@@ -792,12 +820,18 @@ export class IslandEngine {
     const c = this.skyCanvas.getContext('2d', { alpha: false })!;
     c.imageSmoothingEnabled = false;
 
-    const horizonY = Math.round(bh * 0.25);
+    const horizonY = this.horizonY;
+    const gradBandH = Math.min(horizonY, this.isPortrait ? 320 : horizonY);
+    const gradStartY = horizonY - gradBandH;
 
-    // 1. Multi-stop 4x4 Bayer-dithered sky gradient
+    // 1. Multi-stop 4x4 Bayer-dithered sky gradient (solid zenith band above on tall portrait screens)
     const stops = [grade.skyTop, grade.skyMid, grade.skyBottom, grade.horizonBand];
-    for (let y = 0; y < horizonY; y++) {
-      const t = (y / Math.max(1, horizonY - 1)) * (stops.length - 1);
+    if (gradStartY > 0) {
+      c.fillStyle = grade.skyTop;
+      c.fillRect(0, 0, bw, gradStartY);
+    }
+    for (let y = gradStartY; y < horizonY; y++) {
+      const t = ((y - gradStartY) / Math.max(1, gradBandH - 1)) * (stops.length - 1);
       const idx = Math.min(stops.length - 2, Math.floor(t));
       const frac = t - idx;
       for (let x = 0; x < bw; x++) {
@@ -808,7 +842,9 @@ export class IslandEngine {
 
     // 2. Pixel sun or crescent moon with radial Bayer-dithered halo
     const sunX = Math.round(bw * grade.sunFracX);
-    const sunY = Math.round(bh * grade.sunFracY);
+    const sunY = this.isPortrait
+      ? Math.max(32, horizonY - Math.round(gradBandH * 0.24))
+      : Math.round(bh * grade.sunFracY);
     const sunR = this.timeOfDay === 'noon' ? 9 : 11;
     const haloR = sunR * 3;
     for (let y = Math.max(0, sunY - haloR); y < Math.min(horizonY, sunY + haloR); y++) {
@@ -836,7 +872,9 @@ export class IslandEngine {
       [0.86, 0.1, 14, 3],
     ] as const) {
       const cx = Math.round(bw * cxF);
-      const cy = Math.round(bh * cyF);
+      const cy = this.isPortrait
+        ? Math.max(24, horizonY - Math.round((0.29 - cyF) * 420))
+        : Math.round(bh * cyF);
       c.fillStyle = cloudCol;
       for (let dy = -rh; dy <= rh; dy++) {
         const span = Math.round(rw * Math.sqrt(Math.max(0, 1 - (dy / (rh + 0.5)) ** 2)));
@@ -856,7 +894,7 @@ export class IslandEngine {
     }
 
     // 5. Seamless ocean base fade below horizon
-    const oceanFadeH = Math.round(bh * 0.14);
+    const oceanFadeH = Math.min(140, Math.round(bh * 0.14));
     for (let y = horizonY; y < bh; y++) {
       const d = y - horizonY;
       if (d < oceanFadeH) {
@@ -924,19 +962,27 @@ export class IslandEngine {
     const sc = this.sunbeamCanvas.getContext('2d')!;
     sc.clearRect(0, 0, this.sunbeamCanvas.width, bh);
     if (this.weather !== 'rain' && this.weather !== 'snow' && this.season !== 'winter' && this.timeOfDay !== 'night') {
-      sc.fillStyle = grade.sunColor;
-      sc.globalAlpha = this.timeOfDay === 'dusk' ? 0.075 : this.timeOfDay === 'dawn' ? 0.065 : 0.045;
+      const baseAlpha = this.timeOfDay === 'dusk' ? 0.075 : this.timeOfDay === 'dawn' ? 0.065 : 0.045;
       const sx = Math.round(bw * grade.sunFracX) + 40;
+      const beamTop = this.isPortrait ? Math.max(0, horizonY - 260) : 0;
+      const beamBot = this.isPortrait ? Math.min(bh, horizonY + 340) : bh;
+      const bGrad = sc.createLinearGradient(0, beamTop, 0, beamBot);
+      bGrad.addColorStop(0, 'rgba(255,220,170,0)');
+      bGrad.addColorStop(0.32, grade.sunColor);
+      bGrad.addColorStop(0.75, grade.sunColor);
+      bGrad.addColorStop(1, 'rgba(255,220,170,0)');
+      sc.fillStyle = bGrad;
+      sc.globalAlpha = this.isPortrait ? baseAlpha * 0.65 : baseAlpha;
       for (const [off, w] of [
         [-28, 22],
         [36, 30],
         [108, 24],
       ] as const) {
         sc.beginPath();
-        sc.moveTo(sx + off, 0);
-        sc.lineTo(sx + off + w, 0);
-        sc.lineTo(sx + off + w + 130, bh);
-        sc.lineTo(sx + off + 88, bh);
+        sc.moveTo(sx + off, beamTop);
+        sc.lineTo(sx + off + w, beamTop);
+        sc.lineTo(sx + off + w + 130, beamBot);
+        sc.lineTo(sx + off + 88, beamBot);
         sc.closePath();
         sc.fill();
       }
@@ -1340,7 +1386,7 @@ export class IslandEngine {
 
     // 2. Twinkling stars & shooting star
     if (grade.stars && !isRain) {
-      const starMaxY = Math.round(bh * 0.2);
+      const starMaxY = Math.max(24, this.horizonY - 16);
       c.fillStyle = '#FFF9E8';
       for (let i = 0; i < this.stars.length; i++) {
         const [sx, sy, sz] = this.stars[i];
@@ -1579,7 +1625,7 @@ export class IslandEngine {
 
     // 14. Drifting dithered cloud shadows (source-over skips expensive mobile multiply)
     if (grade.cloudAlpha > 0) {
-      const hy = Math.round(bh * 0.25);
+      const hy = this.horizonY;
       c.save();
       c.beginPath();
       c.rect(0, hy, bw, bh - hy);
@@ -1645,11 +1691,25 @@ export class IslandEngine {
 
   private blitToScreen() {
     if (this.displayCanvas.width <= 0 || this.displayCanvas.height <= 0) return;
-    const fracX = this.camX - Math.floor(this.camX);
-    const fracY = this.camY - Math.floor(this.camY);
     this.displayCtx.globalAlpha = 1;
     this.displayCtx.globalCompositeOperation = 'source-over';
     this.displayCtx.imageSmoothingEnabled = false;
+    if (this.isPortrait) {
+      this.displayCtx.drawImage(
+        this.buffer,
+        0,
+        0,
+        this.buffer.width,
+        this.buffer.height,
+        0,
+        0,
+        this.displayCanvas.width,
+        this.displayCanvas.height
+      );
+      return;
+    }
+    const fracX = this.camX - Math.floor(this.camX);
+    const fracY = this.camY - Math.floor(this.camY);
     this.displayCtx.drawImage(
       this.buffer,
       0,
