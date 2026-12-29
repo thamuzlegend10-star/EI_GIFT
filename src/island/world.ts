@@ -23,7 +23,7 @@ export interface WorldState {
   objects: PlacedObject[];
 }
 
-export const WORLD_SIZE = 28;
+export const WORLD_SIZE = 48;
 export const PADDY_BOUNDS = { x0: 7, x1: 10, y0: 17, y1: 20 };
 
 function hash2(x: number, y: number): number {
@@ -55,13 +55,13 @@ const uid = () => `obj_${uidCounter++}`;
 
 export function createInitialWorld(): WorldState {
   const size = WORLD_SIZE;
-  const cx = size / 2 - 0.5;
-  const cy = size / 2 - 0.5;
+  const cx = 13.5;
+  const cy = 13.5;
   const tiles: TileData[] = new Array(size * size);
 
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      // Domain-warped radial distance for an organic Japanese island silhouette
+      // Domain-warped radial distance for the upper curated island silhouette
       const wx = x + (smoothNoise(x * 0.16, y * 0.16) - 0.5) * 4.2;
       const wy = y + (smoothNoise(x * 0.16 + 19, y * 0.16 + 7) - 0.5) * 4.2;
       const dist = Math.hypot((wx - cx) / 1.05, wy - cy);
@@ -85,9 +85,26 @@ export function createInitialWorld(): WorldState {
         }
       }
 
+      // Broad terraced southern hillside cape so mobile portrait fills edge-to-edge to the bottom
+      const sum = x + y;
+      const dx = Math.abs(wx - wy);
+      if (sum >= 34 && dx <= 16.5 + Math.sin(sum * 0.14) * 1.8) {
+        ground = 'grass';
+        elev = 1;
+        if (sum >= 48 && sum <= 60 && dx >= 6 && dx <= 13) elev = 2;
+        if (sum >= 64 && sum <= 74 && dx <= 8) elev = 2;
+      }
+
       // Cozy koi pond on right-center (leaving [16,13] dry for the east bridge bank)
       const pondDist = Math.hypot((x - 18.2) / 1.28, (y - 15.2) / 1.02);
       if (pondDist < 2.05) {
+        ground = 'water';
+        elev = 0;
+      }
+
+      // Lower garden lantern pond for floating water lanterns on mobile
+      const pond2Dist = Math.hypot((x - 24.5) / 1.85, (y - 28.5) / 1.4);
+      if (pond2Dist < 1.9) {
         ground = 'water';
         elev = 0;
       }
@@ -175,6 +192,37 @@ export function createInitialWorld(): WorldState {
     if (t && t.ground === 'grass') t.path = 'dirt';
   }
 
+  // Southern lantern promenade winding from upper walkway down into the hillside village
+  for (const [x, y] of [
+    [14, 21], [14, 22], [15, 22], [16, 22], [17, 22], [17, 23], [18, 23], [19, 23],
+    [19, 24], [20, 24], [20, 25], [20, 26], [20, 27], [20, 28], [20, 29], [21, 29],
+    [21, 30], [22, 30], [22, 31], [23, 31], [24, 31], [25, 31], [26, 31], [26, 32],
+    [26, 33], [26, 34], [27, 34], [28, 34], [28, 35], [29, 35], [30, 35], [31, 35],
+    [32, 35], [33, 35],
+  ] as const) {
+    const t = tiles[tileIndex(size, x, y)];
+    if (t && t.ground === 'grass') t.path = 'stone';
+  }
+
+  // Lower garden dirt terrace plaza
+  for (const [x, y] of [
+    [20, 25], [21, 25], [22, 25], [21, 26], [22, 26],
+  ] as const) {
+    const t = tiles[tileIndex(size, x, y)];
+    if (t && t.ground === 'grass') t.path = 'dirt';
+  }
+
+  // Second lower-slope rice paddy patch for authentic countryside continuity
+  for (let y = 30; y <= 33; y++) {
+    for (let x = 18; x <= 20; x++) {
+      const t = tiles[tileIndex(size, x, y)];
+      if (t && t.ground === 'grass') {
+        t.elev = 1;
+        t.path = 'paddy';
+      }
+    }
+  }
+
   const objects: PlacedObject[] = [
     // Landmark buildings (grammar-generated)
     { uid: uid(), id: 'shrine', tx: 8, ty: 7, variant: 0, facing: 0 },
@@ -232,6 +280,95 @@ export function createInitialWorld(): WorldState {
     { uid: uid(), id: 'flowers', tx: 15, ty: 18, variant: 1, facing: 0 },
     { uid: uid(), id: 'flowers', tx: 8, ty: 12, variant: 1, facing: 0 },
     { uid: uid(), id: 'flowers', tx: 12, ty: 19, variant: 0, facing: 0 },
+    // Extra upper-island storytelling accents
+    { uid: uid(), id: 'sakura', tx: 18, ty: 6, variant: 1, facing: 0 },
+    { uid: uid(), id: 'paper_lantern', tx: 11, ty: 13, variant: 0, facing: 0 },
+    { uid: uid(), id: 'paper_lantern', tx: 16, ty: 14, variant: 0, facing: 0 },
+    { uid: uid(), id: 'bench', tx: 13, ty: 14, variant: 1, facing: 0 },
+    { uid: uid(), id: 'flowers', tx: 19, ty: 11, variant: 1, facing: 0 },
+    { uid: uid(), id: 'flowers', tx: 16, ty: 16, variant: 0, facing: 0 },
+
+    // Southern hillside village & glowing lantern gardens (fills mobile portrait to bottom)
+    { uid: uid(), id: 'torii', tx: 18, ty: 23, variant: 0, facing: 0 },
+    { uid: uid(), id: 'house', tx: 22, ty: 23, variant: 1, facing: 1 },
+    { uid: uid(), id: 'kura', tx: 15, ty: 26, variant: 0, facing: 0 },
+    { uid: uid(), id: 'house', tx: 29, ty: 28, variant: 0, facing: 0 },
+    { uid: uid(), id: 'shrine', tx: 29, ty: 33, variant: 0, facing: 1 },
+    { uid: uid(), id: 'torii', tx: 26, ty: 31, variant: 0, facing: 0 },
+    { uid: uid(), id: 'kitsune', tx: 27, ty: 33, variant: 0, facing: 1 },
+    { uid: uid(), id: 'scarecrow', tx: 19, ty: 31, variant: 0, facing: 0 },
+    { uid: uid(), id: 'well', tx: 22, ty: 26, variant: 0, facing: 0 },
+    { uid: uid(), id: 'bench', tx: 21, ty: 29, variant: 0, facing: 0 },
+    { uid: uid(), id: 'bench', tx: 28, ty: 31, variant: 1, facing: 1 },
+
+    // Warm lanterns & banners guiding the southern promenade
+    { uid: uid(), id: 'lantern_string', tx: 16, ty: 22, variant: 0, facing: 0 },
+    { uid: uid(), id: 'lantern_string', tx: 20, ty: 27, variant: 0, facing: 1 },
+    { uid: uid(), id: 'lantern_string', tx: 24, ty: 31, variant: 0, facing: 0 },
+    { uid: uid(), id: 'lantern_string', tx: 30, ty: 35, variant: 0, facing: 0 },
+    { uid: uid(), id: 'stone_lantern', tx: 14, ty: 21, variant: 0, facing: 0 },
+    { uid: uid(), id: 'stone_lantern', tx: 19, ty: 24, variant: 0, facing: 0 },
+    { uid: uid(), id: 'stone_lantern', tx: 22, ty: 30, variant: 0, facing: 0 },
+    { uid: uid(), id: 'stone_lantern', tx: 26, ty: 34, variant: 0, facing: 0 },
+    { uid: uid(), id: 'stone_lantern', tx: 32, ty: 34, variant: 0, facing: 0 },
+    { uid: uid(), id: 'paper_lantern', tx: 17, ty: 24, variant: 0, facing: 0 },
+    { uid: uid(), id: 'paper_lantern', tx: 23, ty: 29, variant: 0, facing: 0 },
+    { uid: uid(), id: 'paper_lantern', tx: 26, ty: 29, variant: 0, facing: 0 },
+    { uid: uid(), id: 'paper_lantern', tx: 34, ty: 36, variant: 0, facing: 0 },
+    { uid: uid(), id: 'banner', tx: 17, ty: 21, variant: 0, facing: 0 },
+    { uid: uid(), id: 'banner', tx: 25, ty: 32, variant: 1, facing: 0 },
+    { uid: uid(), id: 'fence', tx: 21, ty: 24, variant: 0, facing: 0 },
+    { uid: uid(), id: 'fence', tx: 23, ty: 32, variant: 0, facing: 1 },
+
+    // Lush sakura, maple, pine & bamboo framing the full southern peninsula
+    { uid: uid(), id: 'sakura', tx: 12, ty: 23, variant: 0, facing: 0 },
+    { uid: uid(), id: 'sakura', tx: 17, ty: 20, variant: 2, facing: 0 },
+    { uid: uid(), id: 'sakura', tx: 24, ty: 22, variant: 1, facing: 0 },
+    { uid: uid(), id: 'sakura', tx: 21, ty: 28, variant: 0, facing: 0 },
+    { uid: uid(), id: 'sakura', tx: 27, ty: 26, variant: 2, facing: 0 },
+    { uid: uid(), id: 'sakura', tx: 16, ty: 30, variant: 1, facing: 0 },
+    { uid: uid(), id: 'sakura', tx: 32, ty: 31, variant: 0, facing: 0 },
+    { uid: uid(), id: 'sakura', tx: 28, ty: 38, variant: 2, facing: 0 },
+    { uid: uid(), id: 'sakura', tx: 35, ty: 37, variant: 1, facing: 0 },
+    { uid: uid(), id: 'maple', tx: 13, ty: 26, variant: 0, facing: 0 },
+    { uid: uid(), id: 'maple', tx: 25, ty: 25, variant: 1, facing: 0 },
+    { uid: uid(), id: 'maple', tx: 22, ty: 34, variant: 0, facing: 0 },
+    { uid: uid(), id: 'maple', tx: 34, ty: 29, variant: 1, facing: 0 },
+    { uid: uid(), id: 'maple', tx: 37, ty: 39, variant: 0, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 11, ty: 22, variant: 0, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 14, ty: 28, variant: 1, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 26, ty: 21, variant: 0, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 30, ty: 24, variant: 1, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 32, ty: 27, variant: 0, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 19, ty: 35, variant: 0, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 25, ty: 37, variant: 1, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 30, ty: 40, variant: 0, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 36, ty: 33, variant: 0, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 39, ty: 36, variant: 1, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 33, ty: 42, variant: 0, facing: 0 },
+    { uid: uid(), id: 'pine', tx: 38, ty: 42, variant: 1, facing: 0 },
+    { uid: uid(), id: 'bamboo', tx: 15, ty: 29, variant: 0, facing: 0 },
+    { uid: uid(), id: 'bamboo', tx: 23, ty: 35, variant: 1, facing: 0 },
+    { uid: uid(), id: 'bamboo', tx: 31, ty: 37, variant: 0, facing: 0 },
+    { uid: uid(), id: 'bamboo', tx: 36, ty: 40, variant: 1, facing: 0 },
+
+    // Rocks, bushes & wildflowers across southern meadow
+    { uid: uid(), id: 'rock', tx: 19, ty: 27, variant: 1, facing: 0 },
+    { uid: uid(), id: 'rock', tx: 26, ty: 27, variant: 0, facing: 0 },
+    { uid: uid(), id: 'rock', tx: 24, ty: 34, variant: 2, facing: 0 },
+    { uid: uid(), id: 'rock', tx: 35, ty: 35, variant: 1, facing: 0 },
+    { uid: uid(), id: 'bush', tx: 15, ty: 24, variant: 0, facing: 0 },
+    { uid: uid(), id: 'bush', tx: 23, ty: 27, variant: 1, facing: 0 },
+    { uid: uid(), id: 'bush', tx: 29, ty: 26, variant: 0, facing: 0 },
+    { uid: uid(), id: 'bush', tx: 27, ty: 36, variant: 1, facing: 0 },
+    { uid: uid(), id: 'bush', tx: 33, ty: 38, variant: 0, facing: 0 },
+    { uid: uid(), id: 'flowers', tx: 18, ty: 25, variant: 0, facing: 0 },
+    { uid: uid(), id: 'flowers', tx: 21, ty: 27, variant: 1, facing: 0 },
+    { uid: uid(), id: 'flowers', tx: 27, ty: 30, variant: 0, facing: 0 },
+    { uid: uid(), id: 'flowers', tx: 29, ty: 36, variant: 1, facing: 0 },
+    { uid: uid(), id: 'flowers', tx: 24, ty: 38, variant: 0, facing: 0 },
+    { uid: uid(), id: 'flowers', tx: 34, ty: 34, variant: 1, facing: 0 },
+    { uid: uid(), id: 'flowers', tx: 31, ty: 39, variant: 0, facing: 0 },
   ];
 
   return { size, tiles, objects };

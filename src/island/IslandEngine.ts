@@ -54,6 +54,23 @@ interface Koi {
   body: string;
   spot: string;
   phase: number;
+  cx: number;
+  cy: number;
+  rx: number;
+  ry: number;
+}
+
+interface WaterLantern {
+  tx: number;
+  ty: number;
+  phase: number;
+}
+
+interface LilyPad {
+  tx: number;
+  ty: number;
+  bloom: boolean;
+  phase: number;
 }
 
 interface Bird {
@@ -158,6 +175,8 @@ export class IslandEngine {
   private particles: Particle[] = [];
   private ripples: Ripple[] = [];
   private kois: Koi[] = [];
+  private waterLanterns: WaterLantern[] = [];
+  private lilyPads: LilyPad[] = [];
   private birds: Bird[] = [];
   private shootingStar: ShootingStar | null = null;
   private smokeTimer = 0;
@@ -271,11 +290,31 @@ export class IslandEngine {
 
   private initAmbientLife() {
     this.kois = [
-      { x: 17.8, y: 15.0, ang: 0.4, speed: 0.44, body: '#E85A3C', spot: '#FAF0DC', phase: 0.2 },
-      { x: 18.6, y: 15.5, ang: 2.3, speed: 0.35, body: '#FAF0DC', spot: '#E85A3C', phase: 1.7 },
-      { x: 17.5, y: 15.6, ang: -1.1, speed: 0.4, body: '#F0A848', spot: '#FFF8E2', phase: 3.1 },
-      { x: 18.9, y: 14.9, ang: 1.5, speed: 0.31, body: '#D94436', spot: '#FAF0DC', phase: 4.5 },
-      { x: 18.3, y: 15.2, ang: -2.4, speed: 0.38, body: '#FFF4DC', spot: '#F0A848', phase: 5.2 },
+      { x: 17.8, y: 15.0, ang: 0.4, speed: 0.44, body: '#E85A3C', spot: '#FAF0DC', phase: 0.2, cx: 18.2, cy: 15.2, rx: 1.2, ry: 0.95 },
+      { x: 18.6, y: 15.5, ang: 2.3, speed: 0.35, body: '#FAF0DC', spot: '#E85A3C', phase: 1.7, cx: 18.2, cy: 15.2, rx: 1.2, ry: 0.95 },
+      { x: 17.5, y: 15.6, ang: -1.1, speed: 0.4, body: '#F0A848', spot: '#FFF8E2', phase: 3.1, cx: 18.2, cy: 15.2, rx: 1.2, ry: 0.95 },
+      { x: 18.9, y: 14.9, ang: 1.5, speed: 0.31, body: '#D94436', spot: '#FAF0DC', phase: 4.5, cx: 18.2, cy: 15.2, rx: 1.2, ry: 0.95 },
+      { x: 18.3, y: 15.2, ang: -2.4, speed: 0.38, body: '#FFF4DC', spot: '#F0A848', phase: 5.2, cx: 18.2, cy: 15.2, rx: 1.2, ry: 0.95 },
+      // Southern lantern pond koi
+      { x: 24.0, y: 28.4, ang: 0.6, speed: 0.36, body: '#E85A3C', spot: '#FAF0DC', phase: 0.9, cx: 24.5, cy: 28.5, rx: 1.75, ry: 1.3 },
+      { x: 25.1, y: 28.8, ang: 2.5, speed: 0.32, body: '#FFF4DC', spot: '#E85A3C', phase: 2.6, cx: 24.5, cy: 28.5, rx: 1.75, ry: 1.3 },
+      { x: 24.4, y: 27.9, ang: -1.4, speed: 0.4, body: '#F0A848', spot: '#FFF8E2', phase: 4.1, cx: 24.5, cy: 28.5, rx: 1.75, ry: 1.3 },
+    ];
+    this.waterLanterns = [
+      { tx: 17.6, ty: 15.1, phase: 0.3 },
+      { tx: 18.8, ty: 15.6, phase: 2.1 },
+      { tx: 23.7, ty: 28.1, phase: 1.2 },
+      { tx: 24.8, ty: 28.8, phase: 3.4 },
+      { tx: 25.4, ty: 27.9, phase: 5.0 },
+    ];
+    this.lilyPads = [
+      { tx: 17.4, ty: 15.7, bloom: true, phase: 0.4 },
+      { tx: 18.9, ty: 14.7, bloom: false, phase: 1.8 },
+      { tx: 18.1, ty: 15.9, bloom: true, phase: 3.2 },
+      { tx: 23.4, ty: 29.0, bloom: true, phase: 0.9 },
+      { tx: 24.6, ty: 27.6, bloom: false, phase: 2.4 },
+      { tx: 25.8, ty: 28.9, bloom: true, phase: 4.0 },
+      { tx: 23.9, ty: 28.4, bloom: false, phase: 5.1 },
     ];
     this.birds = Array.from({ length: 5 }, (_, i) => ({
       x: -180 + i * 90,
@@ -364,12 +403,12 @@ export class IslandEngine {
     const dpr = nextPortrait ? Math.min(2, window.devicePixelRatio || 1) : 1;
     const dispW = Math.round(w * dpr);
     const dispH = Math.round(h * dpr);
-    // On portrait phones, fit the full ~486px island width like laptop instead of cropping to ~197px
+    // On portrait phones, fit full ~452px width and extend the terraced cape down to the bottom edge
     const nextBw = nextPortrait
-      ? 486
+      ? 452
       : Math.max(120, Math.ceil(w / nextZoom) + 2);
     const nextBh = nextPortrait
-      ? Math.max(320, Math.min(1120, Math.round(486 * (h / w))))
+      ? Math.max(320, Math.min(1120, Math.round(452 * (h / w))))
       : Math.max(80, Math.ceil(h / nextZoom) + 2);
     const changed =
       this.displayCanvas.width !== dispW ||
@@ -394,14 +433,14 @@ export class IslandEngine {
       if (this.ambient) {
         if (this.isPortrait) {
           this.camX = -4;
-          this.camY = 166;
+          this.camY = 258;
         } else {
           this.camX = this.buffer.width < 320 ? 18 : -18;
           this.camY = this.buffer.height < 260 ? 158 : this.buffer.height > 380 ? 166 : 172;
         }
         const oy = Math.floor(this.buffer.height / 2) - Math.floor(this.camY);
         const targetHorizon = this.isPortrait
-          ? Math.max(96, Math.min(Math.round(this.buffer.height * 0.48), oy + 92))
+          ? Math.max(96, Math.min(Math.round(this.buffer.height * 0.38), oy + 52))
           : Math.round(this.buffer.height * 0.25);
         if (this.horizonY !== targetHorizon) {
           this.horizonY = targetHorizon;
@@ -493,8 +532,8 @@ export class IslandEngine {
       }
     }
 
-    // Occasional night shooting star
-    if (this.timeOfDay === 'night' && !isRain) {
+    // Occasional night & dusk shooting star
+    if ((this.timeOfDay === 'night' || this.timeOfDay === 'dusk') && !isRain) {
       if (this.shootingStar) {
         this.shootingStar.life += dt;
         this.shootingStar.x += this.shootingStar.vx * dt;
@@ -503,14 +542,14 @@ export class IslandEngine {
       } else {
         this.nextStar -= dt;
         if (this.nextStar <= 0) {
-          this.nextStar = 6 + Math.random() * 8;
+          this.nextStar = 5 + Math.random() * 6;
           this.shootingStar = {
-            x: 0.08 + Math.random() * 0.45,
-            y: 0.03 + Math.random() * 0.08,
-            vx: 0.36,
-            vy: 0.11,
+            x: 0.08 + Math.random() * 0.48,
+            y: 0.03 + Math.random() * 0.09,
+            vx: 0.34,
+            vy: 0.1,
             life: 0,
-            maxLife: 0.82,
+            maxLife: 0.85,
           };
         }
       }
@@ -532,15 +571,17 @@ export class IslandEngine {
 
     const isMobile = this.isPortrait || this.buffer.width < 320;
     const spawnSpanX = this.isPortrait ? this.buffer.width + 20 : isMobile ? this.buffer.width + 60 : 460;
-    const maxP = isRain ? (isMobile ? 95 : 190) : isSnow ? (isMobile ? 80 : 155) : isMobile ? 42 : 85;
+    const maxP = isRain ? (isMobile ? 95 : 190) : isSnow ? (isMobile ? 80 : 155) : isMobile ? 64 : 96;
     if (this.particles.length < maxP) {
       // Multi-depth sakura petals / autumn maple leaves spawned across visible viewport
       if ((this.season === 'spring' || this.season === 'autumn') && !isRain) {
-        if (Math.random() < (isWindy ? 0.85 : 0.48)) {
+        if (Math.random() < (isWindy ? 0.88 : 0.62)) {
           const depth = Math.random() < 0.32 ? 0 : Math.random() < 0.75 ? 1 : 2;
           this.particles.push({
             x: (Math.random() - 0.5) * spawnSpanX + this.camX - (isWindy ? 75 : 0),
-            y: this.camY - 120 + Math.random() * 230,
+            y: this.isPortrait
+              ? 80 + Math.random() * 620
+              : this.camY - 120 + Math.random() * 230,
             z: 50 + Math.random() * 34,
             vx: wind + Math.random() * 9,
             vy: 5 + Math.random() * 6,
@@ -581,12 +622,12 @@ export class IslandEngine {
         });
       }
 
-      // Golden glowing fireflies at dusk & night (centered on visible camera)
+      // Golden glowing fireflies at dusk & night (covering full hillside on portrait mobile)
       if ((this.timeOfDay === 'night' || this.timeOfDay === 'dusk') && !isRain) {
-        if (Math.random() < 0.36) {
+        if (Math.random() < 0.48) {
           this.particles.push({
-            x: this.camX + (Math.random() - 0.5) * (isMobile ? 210 : 280),
-            y: 110 + Math.random() * 190,
+            x: this.camX + (Math.random() - 0.5) * (this.isPortrait ? 410 : isMobile ? 210 : 320),
+            y: this.isPortrait ? 110 + Math.random() * 580 : 110 + Math.random() * 240,
             z: 6 + Math.random() * 24,
             vx: (Math.random() - 0.5) * 9,
             vy: (Math.random() - 0.5) * 5,
@@ -725,18 +766,18 @@ export class IslandEngine {
       }
     }
 
-    // Smooth steering koi animation with trailing ripple rings
+    // Smooth steering koi animation across both upper and lower ponds
     for (const k of this.kois) {
       k.ang += Math.sin(this.elapsed * 0.95 + k.phase) * dt * 0.72;
       const nx = k.x + Math.cos(k.ang) * k.speed * dt;
       const ny = k.y + Math.sin(k.ang) * k.speed * dt;
-      if (Math.hypot((nx - 18.2) / 1.2, (ny - 15.2) / 0.95) < 1.48) {
+      if (Math.hypot((nx - k.cx) / k.rx, (ny - k.cy) / k.ry) < 1.38) {
         k.x = nx;
         k.y = ny;
       } else {
         k.ang += Math.PI * 0.58;
       }
-      if (Math.random() < 0.015 && this.ripples.length < 32) {
+      if (Math.random() < 0.015 && this.ripples.length < 36) {
         const [kx, ky] = this.tileToWorld(k.x, k.y, 0);
         this.ripples.push({ x: kx, y: ky + 7, age: 0, maxAge: 1.0, color: RAMPS.water[4] });
       }
@@ -1050,7 +1091,9 @@ export class IslandEngine {
 
         if (t.ground === 'water') {
           const d = waterDist[idx];
-          const isPond = Math.hypot((x - 18.2) / 1.35, (y - 15.2) / 1.15) < 2.5;
+          const isPond =
+            Math.hypot((x - 18.2) / 1.35, (y - 15.2) / 1.15) < 2.5 ||
+            Math.hypot((x - 24.5) / 1.9, (y - 28.5) / 1.45) < 2.2;
           if (d >= 4 && !isPond) continue;
 
           // Deep refractive pond/stream bed tinted by shore depth
@@ -1535,6 +1578,49 @@ export class IslandEngine {
       c.fillRect(Math.round(kx + dx), Math.round(ky + 7 + dy), 2, 2);
       c.fillStyle = k.spot;
       c.fillRect(Math.round(kx), Math.round(ky + 7), 1, 1);
+    }
+
+    // 9b. Pond lily pads & pink lotus blossoms
+    for (const lp of this.lilyPads) {
+      const [lx, ly] = this.tileToWorld(lp.tx, lp.ty, 0);
+      const bob = Math.round(Math.sin(this.elapsed * 1.4 + lp.phase) * 0.55);
+      const px = Math.round(lx);
+      const py = Math.round(ly + 7 + bob);
+      c.fillStyle = '#1E4638';
+      c.fillRect(px - 2, py, 5, 2);
+      c.fillStyle = '#4B8E5C';
+      c.fillRect(px - 2, py - 1, 4, 2);
+      c.fillStyle = '#78B572';
+      c.fillRect(px - 1, py - 1, 2, 1);
+      if (lp.bloom) {
+        c.fillStyle = '#F09BB0';
+        c.fillRect(px, py - 2, 2, 2);
+        c.fillStyle = '#FFE4EC';
+        c.fillRect(px, py - 2, 1, 1);
+      }
+    }
+
+    // 9c. Floating glowing paper water lanterns (toro nagashi) with golden reflections
+    if (this.timeOfDay === 'dusk' || this.timeOfDay === 'night') {
+      for (const wl of this.waterLanterns) {
+        const [lx, ly] = this.tileToWorld(wl.tx, wl.ty, 0);
+        const drift = Math.sin(this.elapsed * 0.85 + wl.phase) * 2.2;
+        const bob = Math.sin(this.elapsed * 1.8 + wl.phase) * 0.6;
+        const px = Math.round(lx + drift);
+        const py = Math.round(ly + 6 + bob);
+        // Shimmering water reflection streak underneath
+        c.fillStyle = 'rgba(245, 186, 114, 0.38)';
+        c.fillRect(px - 1, py + 3, 4, 1);
+        c.fillStyle = 'rgba(245, 186, 114, 0.2)';
+        c.fillRect(px, py + 5, 2, 2);
+        // Wooden base + warm glowing paper box
+        c.fillStyle = '#4A2E26';
+        c.fillRect(px - 1, py + 1, 4, 1);
+        c.fillStyle = '#FFE2A0';
+        c.fillRect(px, py - 2, 2, 3);
+        c.fillStyle = '#FFF9E8';
+        c.fillRect(px, py - 1, 1, 1);
+      }
     }
 
     // 10-11. Depth-sorted cached sprites (shadows pre-baked into terrainCanvas!)
