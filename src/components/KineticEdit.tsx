@@ -263,8 +263,9 @@ export function KineticEdit({
     );
   };
 
-  // Play transition cue on every beat change (skip initial mount to avoid double-chime)
+  // Play transition cue on every beat change and duck melody gently while reading
   useEffect(() => {
+    sound.setReading(scene === 4 || scene === 9);
     if (prevSceneRef.current === null) {
       prevSceneRef.current = scene;
       return;
@@ -274,6 +275,8 @@ export function KineticEdit({
       sound.playSceneTransition(scene);
     }
   }, [scene]);
+
+  useEffect(() => () => sound.setReading(false), []);
 
   // Master timeline progression (state updated only inside timer callbacks)
   useEffect(() => {
