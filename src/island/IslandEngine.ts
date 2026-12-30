@@ -73,6 +73,13 @@ interface LilyPad {
   phase: number;
 }
 
+interface DrizzleDrop {
+  u: number;
+  v: number;
+  speed: number;
+  near: boolean;
+}
+
 interface Bird {
   x: number;
   y: number;
@@ -177,6 +184,7 @@ export class IslandEngine {
   private kois: Koi[] = [];
   private waterLanterns: WaterLantern[] = [];
   private lilyPads: LilyPad[] = [];
+  private drizzle: DrizzleDrop[] = [];
   private birds: Bird[] = [];
   private shootingStar: ShootingStar | null = null;
   private smokeTimer = 0;
@@ -324,6 +332,16 @@ export class IslandEngine {
       vy: 3.5 + (i % 2) * 2,
       phase: i * 1.3,
     }));
+    // Soft normalized screen-space drizzle (spans full viewport on both mobile & laptop)
+    this.drizzle = Array.from({ length: 42 }, (_, i) => {
+      const near = i % 3 === 0;
+      return {
+        u: ((i * 61 + 17) % 100) / 100,
+        v: ((i * 37 + 9) % 100) / 100,
+        speed: near ? 0.56 + (i % 4) * 0.05 : 0.34 + (i % 3) * 0.04,
+        near,
+      };
+    });
   }
 
   private bindEvents() {
@@ -780,6 +798,28 @@ export class IslandEngine {
       if (Math.random() < 0.015 && this.ripples.length < 36) {
         const [kx, ky] = this.tileToWorld(k.x, k.y, 0);
         this.ripples.push({ x: kx, y: ky + 7, age: 0, maxAge: 1.0, color: RAMPS.water[4] });
+      }
+    }
+
+    // Gentle background drizzle (zero allocation, wraps cleanly across screen)
+    if (!isRain && !isSnow) {
+      const dropCount = isMobile ? 28 : this.drizzle.length;
+      for (let i = 0; i < dropCount; i++) {
+        const d = this.drizzle[i];
+        d.u -= d.speed * 0.14 * dt;
+        d.v += d.speed * dt;
+        if (d.v > 1.03) {
+          d.v -= 1.06;
+          d.u = Math.random();
+        }
+        if (d.u < -0.03) d.u += 1.06;
+      }
+      if (this.ripples.length < 36 && Math.random() < 0.18) {
+        const pick = Math.random();
+        const rx = pick < 0.4 ? 17.0 + Math.random() * 2.6 : pick < 0.8 ? 23.0 + Math.random() * 3.0 : 7.4 + Math.random() * 3.2;
+        const ry = pick < 0.4 ? 14.0 + Math.random() * 2.6 : pick < 0.8 ? 27.3 + Math.random() * 2.4 : 17.4 + Math.random() * 3.0;
+        const [wx, wy] = this.tileToWorld(rx, ry, pick >= 0.8 ? 1 : 0);
+        this.ripples.push({ x: wx, y: wy + 7, age: 0, maxAge: 0.9, color: '#D8ECF2' });
       }
     }
 
@@ -1752,6 +1792,32 @@ export class IslandEngine {
 
     // 17. Pre-baked diagonal wash, mist & cinematic vignette
     c.drawImage(this.lightCanvas, 0, 0);
+
+    // 17a. Light dusk drizzle (2 subtle depth passes so lanterns & sakura stay dominant)
+    if (!isRain && !isSnow) {
+      const dropCount = this.isPortrait || bw < 320 ? 28 : this.drizzle.length;
+      c.fillStyle = '#D8ECF4';
+      c.globalAlpha = 0.16;
+      for (let i = 0; i < dropCount; i++) {
+        const d = this.drizzle[i];
+        if (d.near) continue;
+        const px = Math.round(d.u * bw);
+        const py = Math.round(d.v * bh);
+        c.fillRect(px, py, 1, 2);
+        c.fillRect(px - 1, py + 2, 1, 1);
+      }
+      c.globalAlpha = 0.28;
+      for (let i = 0; i < dropCount; i++) {
+        const d = this.drizzle[i];
+        if (!d.near) continue;
+        const px = Math.round(d.u * bw);
+        const py = Math.round(d.v * bh);
+        c.fillRect(px, py, 1, 2);
+        c.fillRect(px - 1, py + 2, 1, 2);
+        c.fillRect(px - 1, py + 4, 1, 1);
+      }
+      c.globalAlpha = 1;
+    }
 
     // 17b. Soft distant lightning flash during storms
     if (this.flashAlpha > 0.01) {
